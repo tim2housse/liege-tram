@@ -59,7 +59,13 @@
 .sm-stops .mid em { color: var(--warn); }
 .sm-stops .bad em { color: var(--danger); }
 .sm-pax { color: var(--ink-dim); }
-@media (max-width: 760px) { .sm-grid { grid-template-columns: 1fr; } }
+.sm-card .mn-foot { flex-wrap: wrap; }
+@media (max-width: 760px) {
+  .sm-grid { grid-template-columns: 1fr; }
+  .sm-card .sm-pax { flex-basis: 100%; }
+  .sm-card .mn-grow { display: none; }
+  .sm-card .mn-btn { flex: 1 1 100%; justify-content: center; text-align: center; min-width: 0; }
+}
 
 /* ── errors ── */
 .app-errbadge {

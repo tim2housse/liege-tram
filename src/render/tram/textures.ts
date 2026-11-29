@@ -428,6 +428,27 @@ export function displayCanvas(size: number, t: DisplayText): CanvasTexture {
   return tex;
 }
 
+export function updateDisplayDestination(texture: CanvasTexture, line: string, destination: string): void {
+  const image = texture.image;
+  if (!(image instanceof HTMLCanvasElement)) throw new Error('destination display texture is not a canvas');
+  const g = image.getContext('2d');
+  if (!g) throw new Error('2d canvas unavailable');
+  const W = image.width, H = image.height;
+  const amber = '#ffb21c';
+  g.clearRect(0, 0, W, H * 0.25);
+  ledText(g, `${line}  ${destination}`, 0, 0, W, H * 0.125, 18, amber);
+  ledText(g, `${line} ${destination}`, 0, H * 0.125, W * 0.5, H * 0.125, 16, amber);
+  const y0 = H * 0.25, h = H * 0.3;
+  g.fillStyle = '#eef3fb';
+  g.fillRect(W * 0.09, y0 + h * 0.12, W * 0.48, h * 0.1);
+  g.fillStyle = '#111';
+  g.font = `bold ${Math.round(h * 0.085)}px Arial, sans-serif`;
+  g.textAlign = 'left';
+  g.textBaseline = 'alphabetic';
+  g.fillText(destination, W * 0.1, y0 + h * 0.19, W * 0.48);
+  texture.needsUpdate = true;
+}
+
 // ───────────────────────── cab instrument displays ─────────────────────────
 
 export const CABDISP = {

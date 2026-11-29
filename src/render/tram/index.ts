@@ -32,7 +32,7 @@ import {
   type SharedMaterials,
   type TramUniforms,
 } from './materials.ts';
-import { CabScreens, DISP, displayCanvas, interiorAtlas, type CabReadout } from './textures.ts';
+import { CabScreens, DISP, displayCanvas, interiorAtlas, updateDisplayDestination, type CabReadout } from './textures.ts';
 import { buildInterior } from './interior.ts';
 import { buildCabProxy, buildCabStatic, buildFront, buildSideMarkers, createCabRig, type CabRig } from './cab.ts';
 import { Bellows, bellowsSkinGeometry, bogieIntoBuckets, buildBogie, buildRoof, Pantograph, pantographGeometry, type BogieRig } from './running.ts';
@@ -64,6 +64,7 @@ export interface TramModelOptions {
 export interface TramModel {
   root: Object3D;
   cabEye: Object3D;
+  setDestination(destination: string): void;
   update(state: TramState, controls: TramControlState, env: EnvState, dt: number): void;
   dispose(): void;
   /** Optional: render the two rear-view camera monitors (call at a low rate, e.g. 10 Hz). Full variant only. */
@@ -225,9 +226,10 @@ export function createTramModel(spec: TramSpec, quality: QualitySettings, opts: 
   const wipeTex = createWipeTexture(128, 64);
   const U: TramUniforms = createUniforms(0, wipeTex);
   U.uFloorY.value = lv.FL;
+  let destination = opts.destination ?? 'Coronmeuse';
   const displayTex = displayCanvas(Math.min(1024, texSize), {
     line: opts.line ?? 'T1',
-    destination: opts.destination ?? 'Coronmeuse',
+    destination,
     fleet: opts.fleetNumber ?? '5103',
     nextStops: opts.nextStops ?? DEFAULT_STOPS,
   });
@@ -703,9 +705,16 @@ export function createTramModel(spec: TramSpec, quality: QualitySettings, opts: 
     releaseGeometry(spec, quality, variant);
   }
 
+  function setDestination(next: string): void {
+    if (next === destination) return;
+    destination = next;
+    updateDisplayDestination(displayTex, opts.line ?? 'T1', destination);
+  }
+
   return {
     root,
     cabEye,
+    setDestination,
     update,
     dispose,
     renderMirrors: full ? renderMirrors : undefined,

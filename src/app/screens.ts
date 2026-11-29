@@ -128,6 +128,9 @@ export function createNotice(parent: HTMLElement) {
 export interface RunSummary {
   mode: 'drive' | 'ride';
   score: ScoreState;
+  originName: string;
+  terminalName: string;
+  returnTo?: string;
   /** |stop error| per served stop, metres. */
   stopErrors: { name: string; error: number }[];
   /** Seconds late at the terminus (negative = early). */
@@ -137,7 +140,7 @@ export interface RunSummary {
   passengersCarried: number;
 }
 
-export function createSummary(parent: HTMLElement, cb: { onRestart(): void; onClose(): void }) {
+export function createSummary(parent: HTMLElement, cb: { onRestart(): void; onReturn(): void; onClose(): void }) {
   const root = el('div', 'app-summary lt-ui');
   parent.append(root);
   let open = false;
@@ -171,9 +174,16 @@ export function createSummary(parent: HTMLElement, cb: { onRestart(): void; onCl
           <div class="sm-stops">${s.stopErrors.map((x) => `<span class="${Math.abs(x.error) < 1 ? 'ok' : Math.abs(x.error) < 3 ? 'mid' : 'bad'}">${x.name}<em>${x.error >= 0 ? '+' : '−'}${Math.abs(x.error).toFixed(1)} m</em></span>`).join('')}</div>
           <footer class="mn-foot"><span class="sm-pax">${s.passengersCarried} voyageurs transportés</span><span class="mn-grow"></span>
             <button type="button" class="mn-btn sm-close">Continuer à regarder</button>
-            <button type="button" class="mn-btn primary sm-restart">Recommencer à la gare</button></footer>
+            <button type="button" class="mn-btn sm-restart">Recommencer au départ</button>
+            <button type="button" class="mn-btn primary sm-return">Faire le retour</button></footer>
         </div>`;
+      root.querySelector('.mn-title')!.textContent = `${s.mode === 'drive' ? 'Terminus' : 'Balade terminée'} · ${s.terminalName}`;
+      root.querySelector('.sm-restart')!.textContent = `Recommencer à ${s.originName}`;
+      const returnButton = root.querySelector<HTMLButtonElement>('.sm-return')!;
+      returnButton.hidden = !s.returnTo;
+      if (s.returnTo) returnButton.textContent = `Faire le retour vers ${s.returnTo}`;
       root.querySelector('.sm-restart')!.addEventListener('click', () => cb.onRestart());
+      returnButton.addEventListener('click', () => cb.onReturn());
       root.querySelector('.sm-close')!.addEventListener('click', () => cb.onClose());
       root.classList.add('open');
     },

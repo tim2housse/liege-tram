@@ -225,8 +225,10 @@ export async function createGame(deps: GameDeps) {
   sim.paused = true;
   envBus.onAny((e) => sim.bus.emit(e));
   const tracks = new Map<string, TrackPath>(sim.tracks);
-  const track = sim.playerTrack;
-  const lineStops = sim.stops.get(track.id) ?? [];
+  let playerTrackId = sim.entry.trackId;
+  let playerDestination = playerTrackId === 'main-in' ? 'Standard' : 'Coronmeuse';
+  let track = sim.playerTrack;
+  let lineStops = sim.stops.get(track.id) ?? [];
   {
     const i = typeof startStation === 'number' ? startStation : lineStops.findIndex((x) => x.id === startStation);
     startStation = clamp(i < 0 ? 0 : i, 0, Math.max(0, lineStops.length - 1));
@@ -256,7 +258,7 @@ export async function createGame(deps: GameDeps) {
     if (e.bearing !== undefined) sky.setStrikeBearing(e.bearing);
   });
   const tramLength = sim.spec.moduleLengths.reduce((a, b) => a + b, 0);
-  const playerModel: TramModel = createTramModel(sim.spec, quality, { variant: 'full', trackYaw: (s) => track.yawAt(s) });
+  const playerModel: TramModel = createTramModel(sim.spec, quality, { variant: 'full', destination: playerDestination, trackYaw: (s) => track.yawAt(s) });
   scene.add(playerModel.root);
   const aiModels = new Map<string, TramModel>();
   // car bodies of the player's tram, for the precipitation occluders
@@ -332,6 +334,7 @@ export async function createGame(deps: GameDeps) {
   const hint = createHint(ui);
   const summary = createSummary(ui, {
     onRestart: () => startRun(),
+    onReturn: () => startReturn(),
     onClose: () => {
       summary.hide();
       state = 'running';
@@ -513,7 +516,10 @@ export async function createGame(deps: GameDeps) {
   function startRun(): void {
     summary.hide();
     menu.hide();
-    sim.restart(startStation);
+    sim.restart(startStation, playerTrackId);
+    track = sim.playerTrack;
+    playerDestination = playerTrackId === 'main-in' ? 'Standard' : 'Coronmeuse';
+    playerModel.setDestination(playerDestination);
     place.reset();
     schedAcc = 1; // new LineService: refresh the HUD timetable on the next frame
     life?.followPlayer();
@@ -546,6 +552,28 @@ export async function createGame(deps: GameDeps) {
     env.timeScale = clockScale;
     canvas.focus({ preventScroll: true });
     coachReset();
+  }
+
+  function getReturnRoute(trackId = playerTrackId): { trackId: string; stops: typeof lineStops } | null {
+    const reverseId = trackId === 'main-out' ? 'main-in' : trackId === 'main-in' ? 'main-out' : null;
+    if (!reverseId) return null;
+    const stops = sim.stops.get(reverseId);
+    const currentStops = sim.stops.get(trackId);
+    const terminal = currentStops?.[currentStops.length - 1];
+    if (!stops?.length || !terminal || stops[0].id !== terminal.id) return null;
+    return { trackId: reverseId, stops };
+  }
+
+  function startReturn(): void {
+    const route = getReturnRoute();
+    if (!route) return;
+    playerTrackId = route.trackId;
+    lineStops = route.stops;
+    startStation = 0;
+    settings.startStop = 0;
+    saveSettings(settings);
+    menu.setStops(lineStops.map((x) => ({ name: x.name, disabled: x.terminal })), 0);
+    startRun();
   }
 
   // ───────────────────────────── contextual hints (state-driven, transient) ─────────────────────────────
@@ -634,9 +662,15 @@ export async function createGame(deps: GameDeps) {
   function showSummary(): void {
     const sc = sim.line.score;
     const violations = [...run.rules.entries()].map(([label, count]) => ({ label, count }));
+    const routeOrigin = lineStops[typeof startStation === 'number' ? startStation : lineStops.findIndex((x) => x.id === startStation)];
+    const terminal = lineStops[lineStops.length - 1];
+    const returnRoute = getReturnRoute();
     const s: RunSummary = {
       mode: sim.mode,
       score: { ...sc },
+      originName: routeOrigin?.name ?? lineStops[0]?.name ?? '',
+      terminalName: terminal?.name ?? 'Terminus',
+      returnTo: returnRoute?.stops[0].name,
       stopErrors: run.stopErrors.slice(),
       lateness: sim.line.view.scheduleDeviation,
       durationS: sim.line.view.serviceTime,
@@ -728,6 +762,8 @@ export async function createGame(deps: GameDeps) {
   // ───────────────────────────── per-frame helpers ─────────────────────────────
   const guard = new Guard(errors);
   const frameW: WorldFrame = { env: env.state, dt: 0, time: 0, camera, focusS: 0, focusPos: new Vector3() };
+  const mainOutTrack = tracks.get('main-out');
+  const focusSRef = { s: 0, distance: 0, lateral: 0 };
   const hudView: HudView = {
     tram: sim.player.state,
     controls: input.controls,
@@ -735,7 +771,7 @@ export async function createGame(deps: GameDeps) {
     speedLimitKmh: 50,
     nextStation: { name: '', distance: 0 },
     lineName: 'T1',
-    destination: 'Coronmeuse',
+    destination: playerDestination,
     clock: '12:00',
     mode: 'drive',
     fps: 60,
@@ -995,7 +1031,13 @@ export async function createGame(deps: GameDeps) {
     prof.lap(P.sky);
     frameW.dt = visualDt;
     frameW.time = sim.time;
-    frameW.focusS = noseS;
+    if (track.id === 'main-out' || !mainOutTrack) {
+      frameW.focusS = noseS;
+    } else {
+      const nearest = mainOutTrack.nearest(smp.pos[0], smp.pos[2], focusSRef.s, 120, focusSRef);
+      if (nearest.distance > 12) mainOutTrack.nearest(smp.pos[0], smp.pos[2], undefined, 40, focusSRef);
+      frameW.focusS = focusSRef.s;
+    }
     frameW.focusPos.set(smp.pos[0], smp.pos[1], smp.pos[2]);
     world.update(frameW);
     prof.lap(P.world);
@@ -1049,6 +1091,7 @@ export async function createGame(deps: GameDeps) {
       const lv = sim.line.view;
       hudView.tram = st;
       hudView.controls = controls;
+      hudView.destination = playerDestination;
       hudView.speedLimitKmh = lv.speedLimit * 3.6;
       if (lv.hasNextStop) {
         nextStation.name = lv.nextStop.name;

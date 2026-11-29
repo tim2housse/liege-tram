@@ -154,6 +154,7 @@ export class Simulation {
   private readonly pedByTrack = new Map<string, PedCrossing[]>();
   private readonly byId = new Map<string, SimTram>();
   private startIndex = 0;
+  private playerTrackId: string;
   private readonly aiOpts: AiOptions | false;
   private defaultPlayerControls: TramControlState = defaultControls();
 
@@ -168,6 +169,7 @@ export class Simulation {
     this.maxFrameTime = opts.maxFrameTime ?? 0.25;
     this.aiOpts = opts.ai ?? {};
     this.ai = this.aiOpts === false ? {} : this.aiOpts;
+    this.playerTrackId = opts.playerTrack ?? 'main-out';
 
     const tracks = new Map<string, TrackPath>();
     for (const t of world.tracks) tracks.set(t.id, createTrackPath(t));
@@ -213,7 +215,7 @@ export class Simulation {
     return this.byId.get(id);
   }
   get playerTrack(): TrackPath {
-    return this.tracks.get(this.trams[0].trackId)!;
+    return this.tracks.get(this.playerTrackId)!;
   }
 
   /** Render helper: nose arc-length interpolated between the last two fixed steps. */
@@ -231,11 +233,18 @@ export class Simulation {
   }
 
   /**
-   * Start over with the player at a station of the player's track (index or id; default: the initial one). All AI trams,
-   * signals, line service and the clock restart. The environment is not touched.
+   * Start over at a station on the selected player track. All AI trams, signals, line service and the clock restart.
+   * The environment is not touched.
    */
-  restart(station?: number | string): void {
-    if (station !== undefined) this.startIndex = this.resolveStation(station);
+  restart(station?: number | string, playerTrackId = this.playerTrackId): void {
+    if (!this.tracks.has(playerTrackId)) throw new Error(`Simulation: track '${playerTrackId}' not found`);
+    const stops = this.stops.get(playerTrackId) ?? [];
+    if (stops.length === 0) throw new Error(`Simulation: no stations on track '${playerTrackId}'`);
+    const startIndex = station === undefined
+      ? Math.min(this.startIndex, stops.length - 1)
+      : this.resolveStation(station, playerTrackId);
+    this.playerTrackId = playerTrackId;
+    this.startIndex = startIndex;
     this.build();
     this.acc = 0;
     this.envAcc = 0;
@@ -315,8 +324,7 @@ export class Simulation {
 
   // ───────────────────────── internals ─────────────────────────
 
-  private resolveStation(station: number | string): number {
-    const trackId = this.opts.playerTrack ?? 'main-out';
+  private resolveStation(station: number | string, trackId = this.playerTrackId): number {
     const list = this.stops.get(trackId) ?? [];
     if (typeof station === 'number') return Math.max(0, Math.min(list.length - 1, station));
     const i = list.findIndex((s) => s.id === station);
@@ -508,7 +516,7 @@ export class Simulation {
     this.time = 0;
     this.steps = 0;
     const o = this.opts;
-    const playerTrackId = o.playerTrack ?? 'main-out';
+    const playerTrackId = this.playerTrackId;
     const pStops = this.stops.get(playerTrackId) ?? [];
     if (pStops.length === 0) throw new Error(`Simulation: no stations on track '${playerTrackId}'`);
     const startIdx = Math.min(this.startIndex, pStops.length - 1);
@@ -535,12 +543,14 @@ export class Simulation {
         this.place(t, stops[stationIdx].s, true);
       }
     };
-    // opposite direction: spread over the stations
-    const inStops = this.stops.get('main-in') ?? [];
-    const nOpp = this.tracks.has('main-in') ? (ai.opposite ?? 2) : 0;
-    for (let k = 0; k < nOpp; k++) {
-      if (inStops.length === 0) break;
-      addAi('main-in', Math.floor(((k + 1) * inStops.length) / (nOpp + 1)), 0);
+    // Keep oncoming AI on the track opposite to the player's current direction.
+    const oppositeTrackId = playerTrackId === 'main-out' ? 'main-in' : playerTrackId === 'main-in' ? 'main-out' : undefined;
+    if (oppositeTrackId && this.tracks.has(oppositeTrackId)) {
+      const inStops = this.stops.get(oppositeTrackId) ?? [];
+      const nOpp = ai.opposite ?? 2;
+      for (let k = 0; k < nOpp && inStops.length > 0; k++) {
+        addAi(oppositeTrackId, Math.floor(((k + 1) * inStops.length) / (nOpp + 1)), 0);
+      }
     }
     // ahead of the player on the same track
     for (let k = 0; k < (ai.ahead ?? 0); k++) {

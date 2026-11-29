@@ -210,6 +210,27 @@ describe('fixed step, time control, determinism', () => {
     expect(sim.player.state.s).toBeCloseTo(150, 3);
   });
 
+  it('runs the return trip on the opposite track and keeps AI trams oncoming', () => {
+    const sim = new Simulation(world, { mode: 'ride', ai: { opposite: 1 } });
+    const events = collect(sim);
+    const inbound = sim.stops.get('main-in')!;
+    sim.restart('st-4', 'main-in');
+
+    expect(sim.playerTrack.id).toBe('main-in');
+    expect(sim.player.state.trackId).toBe('main-in');
+    expect(sim.player.state.s).toBeCloseTo(inbound[0].s, 3);
+    expect(sim.trams.filter((t) => t.role === 'ai').map((t) => t.trackId)).toEqual(['main-out']);
+
+    runFor(sim, 1500, () => sim.line.view.finished);
+    const arrivals = events.filter((e): e is Extract<SimEvent, { type: 'stationArrived' }> => e.type === 'stationArrived');
+    expect(sim.line.view.finished).toBe(true);
+    expect(arrivals.at(-1)?.name).toBe('Gare');
+
+    sim.restart('st-0', 'main-out');
+    expect(sim.player.state.trackId).toBe('main-out');
+    expect(sim.player.state.s).toBeCloseTo(sim.stops.get('main-out')![0].s, 3);
+  });
+
   it('extension systems are stepped after the core and notified on restart', () => {
     const sim = new Simulation(world, { ai: false });
     let steps = 0;
