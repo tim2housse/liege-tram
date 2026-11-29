@@ -1,7 +1,7 @@
 /**
  * Style classifier: picks a façade grammar per building from its data so that streets read as Liège.
  *
- * Families (what the reference photos show along Guillemins → Saint-Lambert):
+ * Families (what the reference photos show along Général Leman → Saint-Lambert):
  *  - terrace   19th-c. Mosan terraced house: red-brown brick, blue-limestone plinth / sills / keystone lintels /
  *              string courses, tall T-transom windows, wooden cornice, slate roof with dormers, party-wall chimneys.
  *              Variants: painted brick (white / cream / grey), brick with white stone bands (late 19th c.).

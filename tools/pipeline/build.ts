@@ -2,7 +2,7 @@
  * Offline data pipeline: OSM (Overpass) + Walloon LiDAR → public/data/world.json (+ terrain.bin, ortho.jpg,
  * line.json, debug*.svg).
  *
- *   node tools/pipeline/build.ts [--from="Gare des Guillemins"] [--to="Place Saint-Lambert"] [--corridor=500]
+ *   node tools/pipeline/build.ts [--from="Général Leman"] [--to="Place Saint-Lambert"] [--corridor=500]
  *                                [--skyline=1500] [--runout=200] [--terrain-cell=20] [--ortho=false] ...
  *
  * Every network response is cached under tools/pipeline/.cache/, so reruns are offline and deterministic.

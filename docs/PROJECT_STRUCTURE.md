@@ -13,7 +13,7 @@ Le projet est un simulateur navigateur de la ligne T1 du tram de Liège. Il util
 - Vitest pour les tests ;
 - des données JSON/binaires pré-générées pour la ville.
 
-Le scénario principal est une conduite entre **Gare des Guillemins** et **Place Saint-Lambert**, mais les modules sont structurés pour gérer plusieurs voies, plusieurs tramways, des arrêts, des signaux, la météo, les piétons et la circulation.
+Le scénario principal est une conduite entre **Général Leman** et **Place Saint-Lambert**, via la **Gare des Guillemins**, avec retour dans les deux sens. Les modules sont structurés pour gérer plusieurs voies, plusieurs tramways, des arrêts, des signaux, la météo, les piétons et la circulation.
 
 Le principe directeur est une séparation nette :
 

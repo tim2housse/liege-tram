@@ -674,7 +674,7 @@ export async function createGame(deps: GameDeps) {
       score: { ...sc },
       originName: routeOrigin?.name ?? lineStops[0]?.name ?? '',
       terminalName: terminal?.name ?? 'Terminus',
-      returnTo: returnRoute?.stops[0].name,
+      returnTo: returnRoute ? returnRoute.stops[returnRoute.stops.length - 1].name : undefined,
       stopErrors: run.stopErrors.slice(),
       lateness: sim.line.view.scheduleDeviation,
       durationS: sim.line.view.serviceTime,

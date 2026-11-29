@@ -4,7 +4,7 @@
  *
  *   node dev/app-e2e.ts [scenario ...] [--out=shots/app] [--size=1600x900] [--dpr=1] [--q=high]
  *
- * Scenarios (default: all): landing, title, drive, views, hud, dusk, night, rain, weather, summary, matrix, perf
+ * Scenarios (default: all): landing, title, extension, drive, views, hud, dusk, night, rain, weather, summary, matrix, perf
  * (index.html with any URL parameter skips the landing page: every scenario but 'landing' enters directly.)
  * Every console error / page error fails the run (listed at the end). Screenshots go to --out.
  */
@@ -35,6 +35,11 @@ const browser = await chromium.launch({
 
 /** Other agents edit files while we drive: never let Vite's HMR reload the page under the test. */
 async function noHmr(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    if (location.origin !== 'http://localhost:5173') return;
+    localStorage.removeItem('liege-tram.settings.v1');
+    localStorage.removeItem('liege-tram.settings.v2');
+  });
   await page.routeWebSocket(/.*/, () => {
     /* swallow: the Vite client sees a silent socket */
   });
@@ -65,6 +70,9 @@ const appState = (page: Page) =>
     page,
     `(() => { const a = window.app, st = a.sim.player.state, lv = a.sim.line.view; return { state: a.state, s: +st.s.toFixed(1), v: +(st.v*3.6).toFixed(1), doors: st.doorsRight.phase, next: lv.hasNextStop ? lv.nextStop.name : '-', dist: lv.hasNextStop ? +lv.nextStop.distance.toFixed(1) : 0, panto: +st.pantograph.toFixed(2), src: st.powerSource, score: a.sim.line.score.total, mode: a.sim.mode, cam: a.rig.current }; })()`,
   );
+const stopS = (page: Page, id: string) => ev<number>(page, `window.app.sim.stops.get('main-out').find((s) => s.id === '${id}').s`);
+const legacyS = async (page: Page, s: number) => (await stopS(page, 'gare-des-guillemins')) + s - 203.2;
+const teleportLegacy = async (page: Page, s: number, v: number) => ev(page, `window.app.teleport(${await legacyS(page, s)}, ${v})`);
 const hold = async (page: Page, key: string, ms: number) => {
   await page.keyboard.down(key);
   await page.waitForTimeout(ms);
@@ -154,14 +162,15 @@ if (want('landing')) {
   await settle(page, 3000);
   const st = await appState(page);
   note(`  restarted at Pont d'Avroy: ${JSON.stringify(st)}`);
-  if (Math.abs(st.s - 2007) > 40) errors.push(`[landing] restart at Pont d'Avroy put the tram at s=${st.s}`);
+  const pontDAvroyS = await stopS(page, 'pont-d-avroy');
+  if (Math.abs(st.s - pontDAvroyS) > 40) errors.push(`[landing] restart at Pont d'Avroy put the tram at s=${st.s}, expected ${pontDAvroyS}`);
   await shot(page, '04b-restart-pont-d-avroy');
   await tap(page, 'Escape');
   await settle(page, 400);
   await page.click('.mn-btn.quit');
   await page.waitForSelector('.lp-start', { timeout: 30_000 });
   note('  Quitter → back on the landing page');
-  await ev(page, `localStorage.removeItem('liege-tram.settings.v1')`); // the stop picker and HUD choices persist
+  await ev(page, `localStorage.removeItem('liege-tram.settings.v1'); localStorage.removeItem('liege-tram.settings.v2')`); // the stop picker and HUD choices persist
   await page.close();
 }
 
@@ -185,21 +194,44 @@ if (want('hud')) {
   const l3 = await ev<string>(page, 'window.app.hud.layout');
   note(`  HUD layouts: cab after Tab ${l1}, after Tab again ${l2}, chase ${l3}`);
   if (l1 !== 'off' || l2 !== 'full' || l3 !== 'full') errors.push(`[hud] unexpected layout cycle ${l1}/${l2}/${l3}`);
-  const saved = await ev<string>(page, `localStorage.getItem('liege-tram.settings.v1')`);
+  const saved = await ev<string>(page, `localStorage.getItem('liege-tram.settings.v2')`);
   note(`  remembered: ${saved.match(/"hud\w+":"\w+"/g)?.join(' ')}`);
-  await ev(page, `localStorage.removeItem('liege-tram.settings.v1')`);
+  await ev(page, `localStorage.removeItem('liege-tram.settings.v1'); localStorage.removeItem('liege-tram.settings.v2')`);
   await page.close();
 }
 
 if (want('title')) {
   const page = await open('time=12.5&weather=clear');
   await settle(page, 2500);
+  const stops = await page.locator('.mn-stop').allTextContents();
+  if (!stops.some((s) => s.includes('Général Leman')) || !stops.some((s) => s.includes('Gare des Guillemins'))) {
+    errors.push(`[title] start-stop picker is missing Général Leman or Guillemins`);
+  }
   await shot(page, '01-title');
   await page.close();
 }
 
+if (want('extension')) {
+  const page = await open('time=12.5&weather=clear&mode=ride&play=1&start=general-leman');
+  await settle(page, 2500);
+  const route = await ev<{ first: string; outEnd: string; returnStart: string; returnEnd: string; reversedStops: boolean; wireAtGuillemins: boolean; wireAtBlonden: boolean }>(
+    page,
+    `(() => { const a = window.app, out = a.sim.stops.get('main-out'), back = a.sim.stops.get('main-in'); const gu = out.find((s) => s.id === 'gare-des-guillemins'), bl = out.find((s) => s.id === 'blonden'); return { first: out[0].id, outEnd: out[out.length - 1].id, returnStart: back[0].id, returnEnd: back[back.length - 1].id, reversedStops: out.length === back.length && out.every((s, i) => s.id === back[back.length - 1 - i].id), wireAtGuillemins: a.sim.playerTrack.hasCatenaryAt(gu.s + 50), wireAtBlonden: a.sim.playerTrack.hasCatenaryAt(bl.s) }; })()`,
+  );
+  note(`  Général Leman extension: ${JSON.stringify(route)}`);
+  if (route.first !== 'general-leman' || route.outEnd !== 'place-saint-lambert' || route.returnStart !== 'place-saint-lambert' || route.returnEnd !== 'general-leman' || !route.reversedStops || route.wireAtGuillemins || !route.wireAtBlonden) {
+    errors.push(`[extension] wrong endpoint, return path, or battery/catenary section: ${JSON.stringify(route)}`);
+  }
+  await shot(page, '01b-general-leman-extension');
+  const guilleminsS = await stopS(page, 'gare-des-guillemins');
+  await ev(page, `window.app.teleport(${guilleminsS + 50}, 0)`);
+  const battery = await ev<{ source: string; panto: number }>(page, '({ source: window.app.sim.player.state.powerSource, panto: window.app.sim.player.state.pantograph })');
+  if (battery.source !== 'battery' || battery.panto >= 0.1) errors.push(`[extension] battery section not active beyond Guillemins: ${JSON.stringify(battery)}`);
+  await page.close();
+}
+
 if (want('drive')) {
-  const page = await open('time=12.5&weather=clear&mode=drive');
+  const page = await open('time=12.5&weather=clear&mode=drive&start=gare-des-guillemins');
   await page.click('text=Commencer la conduite');
   await settle(page, 3000);
   await shot(page, '02-cab-departure-noon');
@@ -238,7 +270,7 @@ if (want('drive')) {
 
 if (want('views')) {
   const page = await open('time=14&weather=partlyCloudy&mode=ride&play=1');
-  await ev(page, 'window.app.teleport(1300, 10)');
+  await teleportLegacy(page, 1300, 10);
   await settle(page, 4000);
   await tap(page, 'Digit1');
   await settle(page, 2000);
@@ -268,7 +300,7 @@ if (want('views')) {
 
 if (want('dusk')) {
   const page = await open('time=21.3&weather=clear&mode=ride&play=1');
-  await ev(page, 'window.app.teleport(1500, 9)');
+  await teleportLegacy(page, 1500, 9);
   await settle(page, 5000);
   await shot(page, '20-cab-dusk');
   await tap(page, 'Digit3');
@@ -279,7 +311,7 @@ if (want('dusk')) {
 
 if (want('night')) {
   const page = await open('time=23.4&weather=clear&mode=ride&play=1');
-  await ev(page, 'window.app.teleport(2300, 9)');
+  await teleportLegacy(page, 2300, 9);
   await settle(page, 5000);
   await shot(page, '22-cab-night');
   await tap(page, 'Digit6');
@@ -290,7 +322,7 @@ if (want('night')) {
 
 if (want('rain')) {
   const page = await open('time=23&weather=rain&mode=ride&play=1');
-  await ev(page, 'window.app.teleport(1700, 8)');
+  await teleportLegacy(page, 1700, 8);
   await settle(page, 6000);
   await shot(page, '24-cab-rain-night');
   await tap(page, 'Digit2');
@@ -304,7 +336,7 @@ if (want('rain')) {
 
 if (want('weather')) {
   const page = await open('time=12.5&weather=clear&mode=ride&play=1');
-  await ev(page, 'window.app.teleport(1000, 9)');
+  await teleportLegacy(page, 1000, 9);
   await settle(page, 3000);
   for (let i = 0; i < 4; i++) await tap(page, 'KeyY'); // clear → … → rain (20 s transition)
   for (let i = 0; i < 8; i++) await tap(page, 'Period'); // +2 h
@@ -317,7 +349,7 @@ if (want('weather')) {
 if (want('summary')) {
   // drive the last leg ourselves: Opéra → Place Saint-Lambert, serve the terminus, get the summary
   const page = await open('time=16&weather=overcast&mode=drive&play=1');
-  await ev(page, 'window.app.teleport(2850, 0)');
+  await teleportLegacy(page, 2850, 0);
   await settle(page, 2000);
   await tap(page, 'KeyX');
   await driveToStop(page, 'Place Saint-Lambert');
@@ -336,6 +368,12 @@ if (want('summary')) {
   await settle(page, 800);
   await shot(page, '31-summary');
   note(`  state ${await ev<string>(page, 'window.app.state')}`);
+  const returnText = await ev<string>(page, `document.querySelector('.sm-return')?.textContent?.trim() ?? ''`);
+  if (!returnText.includes('Général Leman')) errors.push(`[summary] return button does not target Général Leman: ${returnText}`);
+  await page.click('.sm-return');
+  await page.waitForFunction(() => (window as unknown as { app?: { state: string } }).app?.state === 'running', null, { timeout: 30_000 });
+  const returnTrack = await ev<string>(page, 'window.app.sim.entry.trackId');
+  if (returnTrack !== 'main-in') errors.push(`[summary] return did not switch to the reverse track: ${returnTrack}`);
   await page.close();
 }
 
@@ -352,7 +390,8 @@ if (want('matrix')) {
     for (const [tn, h] of times)
       for (const w of weathers) {
         if (!full && cam === 'chase' && (tn !== 'night' || w === 'storm')) continue;
-        await ev(page, `(window.app.teleport(1690, 8), window.app.setTime(${h}), window.app.setWeather('${w}', 0), 0)`);
+        await teleportLegacy(page, 1690, 8);
+        await ev(page, `(window.app.setTime(${h}), window.app.setWeather('${w}', 0), 0)`);
         await settle(page, 3200);
         const name = `m-${cam}-${tn}-${w}`;
         await shot(page, name);
@@ -402,7 +441,7 @@ if (want('perf')) {
     await page.waitForFunction(() => (window as unknown as { app?: { state: string } }).app?.state === 'running', null, { timeout: 120_000, polling: 250 });
     const loadMs = Date.now() - t0;
     // one 30 s autopilot capture (machine-load rule): leaving Guillemins, then along the Boulevard d'Avroy
-    await ev(page, 'window.app.teleport(1250, 10)');
+    await teleportLegacy(page, 1250, 10);
     await page.waitForTimeout(3000);
     const prof = await ev<Record<string, unknown>>(page, `window.app.profile(${Number(opt.perfsecs ?? 30)})`);
     const r = await ev<Record<string, unknown>>(page, 'window.app.bench(10)');

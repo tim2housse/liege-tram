@@ -11,7 +11,8 @@
 import type { QualityTier, WeatherKind } from '../core/contracts.ts';
 import type { HudLayout, MenuSettings } from '../ui/index.ts';
 
-const KEY = 'liege-tram.settings.v1';
+const KEY = 'liege-tram.settings.v2';
+const LEGACY_KEY = 'liege-tram.settings.v1';
 
 export interface StoredSettings extends MenuSettings {
   /** True once the user picked a quality tier in the menu (otherwise the automatic choice is used). */
@@ -47,11 +48,17 @@ export const DEFAULTS: StoredSettings = {
 
 export function loadSettings(): StoredSettings {
   let s: StoredSettings = structuredClone(DEFAULTS);
+  let migrated = false;
   try {
-    const raw = localStorage.getItem(KEY);
+    const current = localStorage.getItem(KEY);
+    const raw = current ?? localStorage.getItem(LEGACY_KEY);
     if (raw) {
       const p = JSON.parse(raw) as Partial<StoredSettings>;
       s = { ...s, ...p, assists: { ...s.assists, ...(p.assists ?? {}) } };
+      if (current === null) {
+        s.startStop = (typeof p.startStop === 'number' && Number.isInteger(p.startStop) ? p.startStop : DEFAULTS.startStop) + 1;
+        migrated = true;
+      }
     }
   } catch {
     /* private mode / corrupted: defaults */
@@ -65,6 +72,7 @@ export function loadSettings(): StoredSettings {
   if (!LAYOUTS.includes(s.hudInside)) s.hudInside = DEFAULTS.hudInside;
   if (!LAYOUTS.includes(s.hudOutside)) s.hudOutside = DEFAULTS.hudOutside;
   if (!(Number.isInteger(s.startStop) && s.startStop >= 0 && s.startStop < 32)) s.startStop = 0;
+  if (migrated) saveSettings(s);
   return s;
 }
 

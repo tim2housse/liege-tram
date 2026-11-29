@@ -16,14 +16,15 @@ import { Group } from 'three';
 import { Batch, clamp, lerp, type BuildEnv, type Landmark } from './common.ts';
 import { masKind, MAS } from './materials.ts';
 import type { Mesher, V3 } from './mesher.ts';
+import type { WorldData } from '../../../world/schema.ts';
 
 // station frame: t along the tracks (south-east positive), n across (city side / north-east positive)
 const TX0 = 0.666, TZ0 = 0.746;
 const TL = Math.hypot(TX0, TZ0);
 const TX = TX0 / TL, TZ = TZ0 / TL;
 const NX = TZ, NZ = -TX;
-const CX = -160, CZ = 70;
-export const GUILLEMINS_FRAME = { cx: CX, cz: CZ, tx: TX, tz: TZ, nx: NX, nz: NZ };
+// Preserve the original hand-fit: the model origin is west and north of the OSM roof centroid.
+const OSM_ALIGNMENT = { dx: -34.57, dz: -33.91 };
 
 const RIBS = 39;
 const HALF = 100;
@@ -33,8 +34,9 @@ const PLATFORMS: [number, number][] = [[-36, 258], [-21.2, 258], [-7.5, 306], [7
 
 export function buildGuillemins(env: BuildEnv): Landmark {
   const { ground, mats, cheap } = env;
-  const W = (t: number, n: number, y: number): V3 => [CX + TX * t + NX * n, y, CZ + TZ * t + NZ * n];
-  const gh = (t: number, n: number) => ground.heightAt(CX + TX * t + NX * n, CZ + TZ * t + NZ * n);
+  const [cx, cz] = guilleminsCentre(env.world);
+  const W = (t: number, n: number, y: number): V3 => [cx + TX * t + NX * n, y, cz + TZ * t + NZ * n];
+  const gh = (t: number, n: number) => ground.heightAt(cx + TX * t + NX * n, cz + TZ * t + NZ * n);
   const y0 = gh(0, 95); // esplanade level in front of the station
   const yD = y0 + 5.0; // track deck (rail level)
 
@@ -428,8 +430,10 @@ export function buildGuillemins(env: BuildEnv): Landmark {
   return { name: 'guillemins', center, near: nearG, far: farG, farFrom: cheap ? 260 : 750, hideFrom: Infinity };
 }
 
-export function guilleminsCentre(): [number, number] {
-  return [CX, CZ];
+export function guilleminsCentre(world: Pick<WorldData, 'landmarks'>): [number, number] {
+  const anchor = world.landmarks.find((landmark) => landmark.id === 'lm-w43683048');
+  if (!anchor) throw new Error('Missing OSM outline landmark for Liège-Guillemins (lm-w43683048)');
+  return [anchor.pos[0] + OSM_ALIGNMENT.dx, anchor.pos[2] + OSM_ALIGNMENT.dz];
 }
 void clamp;
 void Group;

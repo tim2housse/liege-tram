@@ -77,12 +77,12 @@ export function renderLanding(root: HTMLElement, o: LandingOptions): void {
     <div class="lp-hero-shade"></div>
     <div class="lp-hero-content">
       ${wordmarkHTML({ size: 'xl', badge: false })}
-      <p class="lp-lede">Prenez les commandes du tram de Liège. Conduisez la ligne T1 de la Gare des Guillemins à la Place Saint-Lambert, à travers une ville vivante — de jour comme de nuit, par tous les temps.</p>
+      <p class="lp-lede">Prenez les commandes du tram de Liège. Conduisez la ligne T1 de Général Leman, via la Gare des Guillemins, à la Place Saint-Lambert, à travers une ville vivante — de jour comme de nuit, par tous les temps.</p>
       <div class="lp-cta">
         <button type="button" class="lp-start">${ICON_PLAY}<span>Démarrer</span></button>
         <a class="lp-ghost" href="#features">Découvrir</a>
       </div>
-      <p class="lp-req">Gratuit, dans le navigateur · Chrome ou Safari sur un ordinateur récent · environ 3 km, 8 arrêts</p>
+      <p class="lp-req">Gratuit, dans le navigateur · Chrome ou Safari sur un ordinateur récent · environ 4 km, 9 arrêts</p>
       <p class="lp-mobile">Ce simulateur a besoin d’un ordinateur (clavier, carte graphique). Revenez depuis un ordinateur pour prendre les commandes.</p>
     </div>
     <a class="lp-scroll" href="#features" aria-label="Défiler">▾</a>
@@ -90,7 +90,7 @@ export function renderLanding(root: HTMLElement, o: LandingOptions): void {
 
   <section class="lp-section lp-features" id="features">
     <div class="lp-wrap">
-      <p class="lp-kicker">${badgeHTML()} Ligne T1 · Guillemins → Saint-Lambert</p>
+      <p class="lp-kicker">${badgeHTML()} Ligne T1 · Général Leman → Saint-Lambert</p>
       <h2>Une ligne de tram entière, recréée à l’échelle.</h2>
       <p class="lp-intro">Le CAF Urbos de la ligne T1, ses quais et sa caténaire, la gare de Calatrava, le boulevard d’Avroy et sa voie engazonnée, le pont d’Avroy et la Sauvenière : la ville est reconstruite à partir des données ouvertes, et elle vit autour du tram.</p>
       <div class="lp-grid">
