@@ -12,7 +12,7 @@ import type { AudioModule, Rig } from '../module.ts';
 export function createSqueal(rig: Rig, bufs: Buffers): AudioModule {
   const { kit, buses } = rig;
   const ctx = kit.ctx;
-  const sqOut = buses.tramOut('squeal', { cab: 0.55, ext: 1.0, path: 'body', extPos: 'mid' });
+  const sqOut = buses.tramOut('squeal', { cab: 0.3, ext: 1.0, path: 'body', extPos: 'mid' });
   const sqMaster = kit.gain(0);
   sqMaster.connect(sqOut);
   const sqM = new Sm(sqMaster.gain, ctx, 0, 1e-4);

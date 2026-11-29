@@ -41,6 +41,7 @@ import { CameraRig, CAMERAS, type CameraId } from './cameras.ts';
 import { DebugOverlay, type ErrorReporter } from './debug.ts';
 import { chooseTier, gpuInfo } from './quality.ts';
 import { createHint, createNotice, createSummary, nextPaint, showFatal, type LoadingScreen, type RunSummary } from './screens.ts';
+import { isNearMissPenalty, isRulePenalty } from './scoring.ts';
 import { saveSettings, WEATHERS, type StoredSettings, type UrlOptions } from './settings.ts';
 import { createSoundscape } from './soundscape.ts';
 import { createPlaceHints } from './placeHints.ts';
@@ -371,6 +372,7 @@ export async function createGame(deps: GameDeps) {
   const run = {
     stopErrors: [] as { name: string; error: number }[],
     rules: new Map<string, number>(),
+    nearMisses: 0,
     passengers: 0,
     finishedShown: false,
   };
@@ -387,7 +389,8 @@ export async function createGame(deps: GameDeps) {
         run.passengers += sim.line.view.lastBoarded;
         break;
       case 'score':
-        if (e.delta < 0 && /vitesse|signal|portes|collision|urgence|veille|pantographe|départ|heurt/i.test(e.reason)) {
+        if (e.delta < 0 && isNearMissPenalty(e.reason)) run.nearMisses++;
+        if (e.delta < 0 && isRulePenalty(e.reason)) {
           const k = e.reason.replace(/\s*\(.*\)\s*$/, '').replace(/\s*:.*$/, '');
           run.rules.set(k, (run.rules.get(k) ?? 0) + 1);
         }
@@ -538,6 +541,7 @@ export async function createGame(deps: GameDeps) {
     sim.paused = false;
     run.stopErrors.length = 0;
     run.rules.clear();
+    run.nearMisses = 0;
     run.passengers = 0;
     run.finishedShown = false;
     rig.setAutoOrbit(0);
@@ -675,6 +679,7 @@ export async function createGame(deps: GameDeps) {
       lateness: sim.line.view.scheduleDeviation,
       durationS: sim.line.view.serviceTime,
       violations,
+      nearMisses: run.nearMisses,
       passengersCarried: run.passengers,
     };
     state = 'summary';
