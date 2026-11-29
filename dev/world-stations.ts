@@ -1,7 +1,6 @@
 /**
- * Stations sandbox. e.g. dev/world-stations.html?massing=1&view=walk&s=203.2&hold=1&time=15
- * Stop positions (main-out stopS): Guillemins 203.2, Petit Paradis 549.7, Blonden 919.0, Charlemagne 1558.8,
- * Pont d'Avroy 2007.2, Sauvenière 2361.3, Opéra 2844.0, Saint-Lambert 3129.9.
+ * Stations sandbox. Chainage is measured from the generated main-out track start and changes when the segment origin changes.
+ * Use a current stop's `s` value when setting the `s` query parameter.
  */
 import { createWorldSandbox } from '../src/render/world/harness.ts';
 import stations from '../src/render/world/stations/index.ts';

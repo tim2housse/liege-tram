@@ -31,7 +31,7 @@ export interface Config {
 }
 
 export const DEFAULTS: Config = {
-  from: 'Gare des Guillemins',
+  from: 'Général Leman',
   to: 'Place Saint-Lambert',
   corridor: 500,
   skyline: 1500,

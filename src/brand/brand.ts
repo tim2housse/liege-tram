@@ -12,7 +12,7 @@ import './brand.css';
 
 export const BRAND = {
   name: 'Liège Tram Simulator',
-  subtitle: 'Ligne T1 · Gare des Guillemins → Place Saint-Lambert',
+  subtitle: 'Ligne T1 · Général Leman → Place Saint-Lambert',
   /** Brand red (the line colour of the badge) and the accent of the rail stripe. */
   red: '#e2232f',
   gold: '#f2b84b',

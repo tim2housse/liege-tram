@@ -412,7 +412,7 @@ describe('incidents', () => {
   });
 });
 
-describe.skipIf(!existsSync(REAL))('real world (Guillemins -> Saint-Lambert)', () => {
+describe.skipIf(!existsSync(REAL))('real world (Général Leman -> Saint-Lambert)', () => {
   const world = JSON.parse(readFileSync(REAL, 'utf8')) as WorldData;
 
   it('builds the lane graph and walk graph with the expected structure', () => {

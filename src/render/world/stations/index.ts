@@ -1,5 +1,5 @@
 /**
- * 'stations' world part: the eight tram stops of the segment (platforms, shelters, totems, information, equipment).
+ * 'stations' world part: the nine tram stops of the segment (platforms, shelters, totems, information, equipment).
  * See docs/ARCHITECTURE.md "World parts". Draw calls per station: paving, tactile, solid, glass, atlas, display
  * (both platforms of a stop are merged); everything is merged per station, so frustum culling works per stop.
  */
@@ -27,9 +27,11 @@ interface Character {
   lampH: number;
   hoops: number;
 }
+const DEFAULT_CHAR: Character = { note: '', paving: 'slabs', lampH: 5.4, hoops: 2 };
 const CHARACTER: Record<string, Character> = {
   'gare-des-guillemins': { note: 'Correspondance trains SNCB / TGV · Esplanade', paving: 'setts', lampH: 8.0, hoops: 6 },
   'petit-paradis': { note: 'Esplanade Simone Veil · Rue Paradis', paving: 'slabs', lampH: 6.5, hoops: 3 },
+  'general-leman': { ...DEFAULT_CHAR, note: 'Place du Général Leman · section sur batterie jusqu’à Blonden' },
   blonden: { note: 'Avenue Blonden · Parc d’Avroy', paving: 'pavers', lampH: 5.4, hoops: 3 },
   charlemagne: { note: 'Parc d’Avroy · statue de Charlemagne', paving: 'slabs', lampH: 5.4, hoops: 4 },
   'pont-d-avroy': { note: 'Rue Pont d’Avroy · Rue Saint-Gilles', paving: 'setts', lampH: 5.4, hoops: 3 },
@@ -37,7 +39,6 @@ const CHARACTER: Record<string, Character> = {
   opera: { note: 'Opéra Royal de Wallonie · Place de l’Opéra', paving: 'slabs', lampH: 5.4, hoops: 2 },
   'place-saint-lambert': { note: 'Place Saint-Lambert · centre piéton', paving: 'setts', lampH: 5.4, hoops: 3 },
 };
-const DEFAULT_CHAR: Character = { note: '', paving: 'slabs', lampH: 5.4, hoops: 2 };
 
 /** Shared shader patch: per-vertex (glow, roughness, metalness) and night emission driven by the sky uniforms. */
 function patchSurf(m: MeshStandardMaterial, mode: 'solid' | 'atlas' | 'display', uniforms: WorldBuildContext['sky']['uniforms']): void {

@@ -25,13 +25,22 @@ for (const run of runs) {
   const [tn, cam] = run.split('-');
   const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
   await page.routeWebSocket(/.*/, () => {});
+  await page.addInitScript(() => {
+    if (location.origin !== 'http://localhost:5173') return;
+    localStorage.removeItem('liege-tram.settings.v1');
+    localStorage.removeItem('liege-tram.settings.v2');
+  });
   page.on('pageerror', (e) => console.log('PAGEERR', String(e)));
   const q = `play=1&mode=ride&q=${opt.q ?? 'high'}&time=${TIMES[tn]}&weather=${opt.weather ?? 'clear'}&cam=${cam}&clock=1${opt.extra ? `&${opt.extra}` : ''}`;
   await page.goto(`http://localhost:5173/index.html?${q}`, { waitUntil: 'load' });
   await page.waitForFunction(() => (window as unknown as { app?: { state: string } }).app?.state === 'running', null, { timeout: 120000, polling: 250 });
   if (opt.js) await page.evaluate(opt.js);
-  // start rolling out of Guillemins (the autopilot leaves on schedule); trace the run
-  await page.evaluate(`window.app.teleport(${opt.s ?? 1600}, 10)`);
+  // Keep the capture at the same place after moving the simulated route origin to Général Leman.
+  const s = opt.s === undefined ? await page.evaluate(() => {
+    const stop = (window as unknown as { app: { sim: { stops: Map<string, { id: string; s: number }[]> } } }).app.sim.stops.get('main-out')!.find((x) => x.id === 'gare-des-guillemins')!;
+    return stop.s + 1600 - 203.2;
+  }) : Number(opt.s);
+  await page.evaluate(`window.app.teleport(${s}, 10)`);
   await page.waitForTimeout(2500);
   const res = (await page.evaluate(`window.app.lumTrace(${secs})`)) as { state: Record<string, number | string>[]; samples: ({ mean: number; p50: number; p95: number; clip: number; top: number; bottom: number } | null)[] };
   await page.close();

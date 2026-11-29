@@ -14,10 +14,19 @@ const real = have
     })()
   : null;
 
-/** Point at `d` metres to the right-hand normal (−tz, tx) of main-out at point index s (~1 m spacing). */
+function stopS(world: WorldData, id: string): number {
+  return world.stations.find((station) => station.id === id)!.platforms.find((platform) => platform.trackId === 'main-out')!.stopS;
+}
+
+function avroyS(world: WorldData): number {
+  return (stopS(world, 'blonden') + stopS(world, 'charlemagne')) / 2;
+}
+
+/** Point at `d` metres to the right-hand normal (−tz, tx) of main-out at chainage s (~1 m spacing). */
 function across(world: WorldData, s: number, d: number): [number, number] {
   const pts = world.tracks.find((t) => t.id === 'main-out')!.points;
-  const p = pts[s], q = pts[s + 5];
+  const i = Math.round(s);
+  const p = pts[i], q = pts[i + 5];
   const tx = q[0] - p[0], tz = q[2] - p[2];
   const L = Math.hypot(tx, tz);
   return [p[0] + (-tz / L) * d, p[2] + (tx / L) * d];
@@ -26,13 +35,14 @@ function across(world: WorldData, s: number, d: number): [number, number] {
 describe.skipIf(!real)('surface map on the real data', () => {
   const { map, world } = real!;
 
-  it('Boulevard d’Avroy (s≈1330): carriageway at ground level, raised pavement beyond it', () => {
-    const [cx, cz] = across(world, 1330, 8);
+  it('Boulevard d’Avroy: carriageway at ground level, raised pavement beyond it', () => {
+    const s = avroyS(world);
+    const [cx, cz] = across(world, s, 8);
     expect(map.classAt(cx, cz)).toBe(SURFACE.carriageway);
     expect(map.offsetAt(cx, cz)).toBe(0);
     expect(map.isDrivable(cx, cz)).toBe(true);
     expect(map.isWalkable(cx, cz)).toBe(false);
-    const [px, pz] = across(world, 1330, 16);
+    const [px, pz] = across(world, s, 12);
     expect(map.classAt(px, pz)).toBe(SURFACE.pavement);
     expect(map.offsetAt(px, pz)).toBeCloseTo(SURFACE_KERB, 6);
     expect(map.isWalkable(px, pz)).toBe(true);
@@ -40,14 +50,14 @@ describe.skipIf(!real)('surface map on the real data', () => {
   });
 
   it('the track strip is track, not walkable, at ground level', () => {
-    const [x, z] = across(world, 1330, 0);
+    const [x, z] = across(world, avroyS(world), 0);
     expect(map.classAt(x, z)).toBe(SURFACE.track);
     expect(map.offsetAt(x, z)).toBe(0);
     expect(map.isWalkable(x, z)).toBe(false);
   });
 
   it('the Guillemins esplanade is a pedestrian area at ground level', () => {
-    const [x, z] = across(world, 200, -8);
+    const [x, z] = across(world, stopS(world, 'gare-des-guillemins'), -8);
     expect(map.classAt(x, z)).toBe(SURFACE.pedestrian);
     expect(map.offsetAt(x, z)).toBe(0);
     expect(map.isWalkable(x, z)).toBe(true);
@@ -62,9 +72,14 @@ describe.skipIf(!real)('surface map on the real data', () => {
   });
 
   it('raised cells exist and are pavement or cycle tracks only', () => {
+    const pts = world.tracks.find((t) => t.id === 'main-out')!.points;
+    const s = Math.round(avroyS(world));
+    const p = pts[s - 200], q = pts[s + 200];
+    const minX = Math.min(p[0], q[0]) - 150, maxX = Math.max(p[0], q[0]) + 150;
+    const minZ = Math.min(p[2], q[2]) - 150, maxZ = Math.max(p[2], q[2]) + 150;
     let raised = 0;
-    for (let z = -1200; z < -800; z += 1.3)
-      for (let x = -100; x < 200; x += 1.3)
+    for (let z = minZ; z < maxZ; z += 1.3)
+      for (let x = minX; x < maxX; x += 1.3)
         if (map.offsetAt(x, z) > 0) {
           raised++;
           expect([SURFACE.pavement, SURFACE.cycle]).toContain(map.classAt(x, z));
@@ -75,7 +90,7 @@ describe.skipIf(!real)('surface map on the real data', () => {
   it('finishedGround adds the offset to heightAt and passes the rest through', () => {
     const g = { heightAt: (_x: number, _z: number) => 10, normalAt: () => [0, 1, 0] };
     const f = finishedGround(g, map);
-    const [px, pz] = across(world, 1330, 16);
+    const [px, pz] = across(world, avroyS(world), 12);
     expect(f.heightAt(px, pz)).toBeCloseTo(10 + SURFACE_KERB, 6);
     expect(f.normalAt).toBe(g.normalAt);
     expect(finishedGround(g, undefined)).toBe(g);

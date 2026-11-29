@@ -3,13 +3,13 @@
 Legend: **[V]** verified source (URL), **[OSM]** OpenStreetMap geometry/tags via Overpass 2026-11-12 (positions reliable to a few metres, tag values crowd-sourced), **[P]** read from a Wikimedia Commons photograph (file name given, URL pattern `https://commons.wikimedia.org/wiki/File:<name>`), **[K]** general knowledge of the city not verified in this research, **[I]** inferred / estimate. Nothing here is surveyed by me on site.
 
 Coordinates: local metres, origin = northbound Guillemins platform node (50.6250973 N, 5.5688223 E), **+X east, +Z south (north = −Z)**, matching the project frame. `chainage` = distance along the northbound track from that origin. The northbound track was followed way by way from OSM; the southbound track is a mirror ≈ 3.4–5 m away (track centres), separate one-way ways.
-Total segment: **2 926 m**, 7 intermediate stop pairs, ~13 min at commercial speed 19–20 km/h [derived from V: https://en.wikipedia.org/wiki/Trams_in_Li%C3%A8ge ].
+The detailed Guillemins → Saint-Lambert section is **2 926 m**, with 7 intermediate stop pairs and ~13 min at commercial speed 19–20 km/h [derived from V: https://en.wikipedia.org/wiki/Trams_in_Li%C3%A8ge ]. The playable route begins about **710 m farther south at Général Leman**, for roughly 3 637 m between the two termini.
 
 ## 0. Overview table
 
 | Chainage (m) | Place | Local (x, z) | Street the track follows | Track surface [OSM] | Overhead | Notes |
 |---|---|---|---|---|---|---|
-| −144…0 | approach from Général Leman | (−40, 131) | Rue Varin → Rue Bovy side of the station | concrete then grass | **none (battery)** | tram comes from the south along the east side of the Calatrava station |
+| ≈−710…0 | approach from Général Leman | (≈356, 505) | Place du Général Leman → Rue Varin → Rue Bovy side of the station | concrete then grass | **none (battery)** | playable route starts at Général Leman; stop coordinates and battery section are documented in [line.md](./line.md) |
 | **0** | **Gare des Guillemins** NB platform | (0, 0) | station forecourt / Esplanade Simone Veil, east side of the station | concrete slab, setts platform | battery | SNCB interchange; 2 tram platforms + 6 bus bays |
 | 0–81 | after stop | (−40,131)→(47,−65) | along station façade | concrete | battery | |
 | 81–162 | | (47,−65)→(108,−119) | Rue Paradis (east edge of Esplanade) | **grass** | battery | first green track |
@@ -63,7 +63,7 @@ Tram layout in the street [OSM + P]:
 - Stops: **Petit Paradis** at 346 m: platforms in **concrete plates** (OSM `surface=concrete:plates`), 44 m long, slim grey glass-backed shelter, litter bin, totem. The Esplanade plaza begins directly beyond the platform edge.
 - Signals: crossings at 44, 189 (zebra), 298, 359 (zebra, uncontrolled), 520–545 (signalled).
 - **Curve** at 394–520 m: the track turns ~ 75° left (from NNE to NW), radius ≈ 30–40 m [I from OSM polyline: (187,−226)→(233,−309)→(152,−406)]. Known **curve squeal** hotspot "between avenue Blonden and rue Paradis" [V L'Avenir 2026-04-04 https://www.lavenir.net/actu/2026/04/04/a-liege-le-grincement-du-tram-de-retour-des-conducteurs-ont-signale-la-reapparition-de-crissements-sur-certains-points-du-trace-U5KY2IMSQRHZ5DRVPUVJP4TLMU/ ]; speed tags 30 km/h [OSM].
-- **Wire-free**: from Général Leman until just before Blonden (≈ 650 m). Pantograph is down; overhead poles are present only as luminaires on this section [I].
+- **Wire-free**: from Général Leman through Guillemins until just before Blonden (about 1.4 km overall; the wire resumes ≈650 m north of Guillemins). Pantograph is down; overhead poles are present only as luminaires on this section [I].
 
 ## 3. Avenue Blonden (≈ 520 – 787 m) → Blonden stop
 
