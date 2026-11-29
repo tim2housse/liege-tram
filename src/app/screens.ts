@@ -137,6 +137,7 @@ export interface RunSummary {
   lateness: number;
   durationS: number;
   violations: { label: string; count: number }[];
+  nearMisses: number;
   passengersCarried: number;
 }
 
@@ -168,7 +169,7 @@ export function createSummary(parent: HTMLElement, cb: { onRestart(): void; onRe
           <div class="sm-grid">
             <section class="sm-tile"><h3 class="lt-cap">Ponctualité</h3><b>${punct}</b><small>${signed(s.score.punctuality)} pts</small></section>
             <section class="sm-tile"><h3 class="lt-cap">Précision des arrêts</h3><b>${served ? `${mean.toFixed(1)} m` : '—'}</b><small>${served} arrêt${served > 1 ? 's' : ''} desservi${served > 1 ? 's' : ''}${s.score.stopsMissed ? ` · ${s.score.stopsMissed} manqué${s.score.stopsMissed > 1 ? 's' : ''}` : ''}${served ? ` · meilleur ${best.toFixed(1)} m` : ''} · ${signed(s.score.stops)} pts</small></section>
-            <section class="sm-tile"><h3 class="lt-cap">Confort</h3><b>${s.score.comfort >= 0 ? 'Conduite souple' : 'Conduite brusque'}</b><small>${signed(s.score.comfort)} pts</small></section>
+            <section class="sm-tile"><h3 class="lt-cap">Confort</h3><b>${s.score.comfort >= 0 ? 'Conduite souple' : 'Conduite brusque'}</b><small>${s.nearMisses} quasi-collision${s.nearMisses === 1 ? '' : 's'} · ${signed(s.score.comfort)} pts</small></section>
             <section class="sm-tile"><h3 class="lt-cap">Infractions</h3><b>${viol.length ? viol.reduce((a, v) => a + v.count, 0) : 'Aucune'}</b><small>${viol.length ? viol.map((v) => `${v.label} ×${v.count}`).join(' · ') : 'Règles respectées'} · ${signed(s.score.rules)} pts</small></section>
           </div>
           <div class="sm-stops">${s.stopErrors.map((x) => `<span class="${Math.abs(x.error) < 1 ? 'ok' : Math.abs(x.error) < 3 ? 'mid' : 'bad'}">${x.name}<em>${x.error >= 0 ? '+' : '−'}${Math.abs(x.error).toFixed(1)} m</em></span>`).join('')}</div>
