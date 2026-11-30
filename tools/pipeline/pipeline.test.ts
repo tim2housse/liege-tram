@@ -19,7 +19,9 @@ describe('surface-road classification', () => {
   it('excludes underground tunnels, including ways identified by a negative layer', () => {
     expect(isSurfaceRoad({ highway: 'primary', tunnel: 'yes' })).toBe(false);
     expect(isSurfaceRoad({ highway: 'service', tunnel: 'culvert' })).toBe(false);
-    expect(isSurfaceRoad({ highway: 'secondary', layer: '-1' })).toBe(false);
+    expect(isSurfaceRoad({ highway: 'secondary', location: 'underground' })).toBe(false);
+    // Layer alone does not prove that a road is underground (e.g. a surface underpass).
+    expect(isSurfaceRoad({ highway: 'tertiary', layer: '-1' })).toBe(true);
     expect(isSurfaceRoad({ highway: 'tertiary', tunnel: 'yes', layer: '-2' })).toBe(false);
   });
 
