@@ -19,6 +19,7 @@ await page.addInitScript(() => {
   if (location.origin !== 'http://localhost:5173') return;
   localStorage.removeItem('liege-tram.settings.v1');
   localStorage.removeItem('liege-tram.settings.v2');
+  localStorage.removeItem('liege-tram.settings.v3');
 });
 page.on('pageerror', (e) => console.log('PAGEERR', String(e)));
 await page.goto('http://localhost:5173/index.html?direct=1&q=ultra&time=14&weather=partlyCloudy&mode=ride&play=1&cam=cab&dynres=0&mute=1', { waitUntil: 'load' });

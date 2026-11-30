@@ -2,7 +2,7 @@
 
 Goal: the most realistic browser simulator possible of the Liège tram (line T1, CAF Urbos), driven from the
 cab through a living city, with day/night and weather. First playable target: one hyper-detailed segment,
-**Général Leman → Place Saint-Lambert**, playable in both directions. Targets: Chrome/Safari on Apple Silicon (primary) and Meta Quest
+**Standard → Place Saint-Lambert**, playable in both directions. Targets: Chrome/Safari on Apple Silicon (primary) and Meta Quest
 via WebXR (same code, lower quality tier). UI language: French.
 
 ## Stack

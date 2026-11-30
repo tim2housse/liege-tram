@@ -39,6 +39,7 @@ async function noHmr(page: Page): Promise<void> {
     if (location.origin !== 'http://localhost:5173') return;
     localStorage.removeItem('liege-tram.settings.v1');
     localStorage.removeItem('liege-tram.settings.v2');
+    localStorage.removeItem('liege-tram.settings.v3');
   });
   await page.routeWebSocket(/.*/, () => {
     /* swallow: the Vite client sees a silent socket */
@@ -170,7 +171,7 @@ if (want('landing')) {
   await page.click('.mn-btn.quit');
   await page.waitForSelector('.lp-start', { timeout: 30_000 });
   note('  Quitter → back on the landing page');
-  await ev(page, `localStorage.removeItem('liege-tram.settings.v1'); localStorage.removeItem('liege-tram.settings.v2')`); // the stop picker and HUD choices persist
+  await ev(page, `localStorage.removeItem('liege-tram.settings.v1'); localStorage.removeItem('liege-tram.settings.v2'); localStorage.removeItem('liege-tram.settings.v3')`); // the stop picker and HUD choices persist
   await page.close();
 }
 
@@ -194,9 +195,9 @@ if (want('hud')) {
   const l3 = await ev<string>(page, 'window.app.hud.layout');
   note(`  HUD layouts: cab after Tab ${l1}, after Tab again ${l2}, chase ${l3}`);
   if (l1 !== 'off' || l2 !== 'full' || l3 !== 'full') errors.push(`[hud] unexpected layout cycle ${l1}/${l2}/${l3}`);
-  const saved = await ev<string>(page, `localStorage.getItem('liege-tram.settings.v2')`);
+  const saved = await ev<string>(page, `localStorage.getItem('liege-tram.settings.v3')`);
   note(`  remembered: ${saved.match(/"hud\w+":"\w+"/g)?.join(' ')}`);
-  await ev(page, `localStorage.removeItem('liege-tram.settings.v1'); localStorage.removeItem('liege-tram.settings.v2')`);
+  await ev(page, `localStorage.removeItem('liege-tram.settings.v1'); localStorage.removeItem('liege-tram.settings.v2'); localStorage.removeItem('liege-tram.settings.v3')`);
   await page.close();
 }
 
@@ -204,25 +205,25 @@ if (want('title')) {
   const page = await open('time=12.5&weather=clear');
   await settle(page, 2500);
   const stops = await page.locator('.mn-stop').allTextContents();
-  if (!stops.some((s) => s.includes('Général Leman')) || !stops.some((s) => s.includes('Gare des Guillemins'))) {
-    errors.push(`[title] start-stop picker is missing Général Leman or Guillemins`);
+  if (!stops.some((s) => s.includes('Standard')) || !stops.some((s) => s.includes('Gare des Guillemins'))) {
+    errors.push(`[title] start-stop picker is missing Standard or Guillemins`);
   }
   await shot(page, '01-title');
   await page.close();
 }
 
 if (want('extension')) {
-  const page = await open('time=12.5&weather=clear&mode=ride&play=1&start=general-leman');
+  const page = await open('time=12.5&weather=clear&mode=ride&play=1&start=standard');
   await settle(page, 2500);
-  const route = await ev<{ first: string; outEnd: string; returnStart: string; returnEnd: string; reversedStops: boolean; wireAtGuillemins: boolean; wireAtBlonden: boolean }>(
+  const route = await ev<{ first: string; outEnd: string; returnStart: string; returnEnd: string; reversedStops: boolean; wireAtStandard: boolean; wireAtGuillemins: boolean; wireAtBlonden: boolean }>(
     page,
-    `(() => { const a = window.app, out = a.sim.stops.get('main-out'), back = a.sim.stops.get('main-in'); const gu = out.find((s) => s.id === 'gare-des-guillemins'), bl = out.find((s) => s.id === 'blonden'); return { first: out[0].id, outEnd: out[out.length - 1].id, returnStart: back[0].id, returnEnd: back[back.length - 1].id, reversedStops: out.length === back.length && out.every((s, i) => s.id === back[back.length - 1 - i].id), wireAtGuillemins: a.sim.playerTrack.hasCatenaryAt(gu.s + 50), wireAtBlonden: a.sim.playerTrack.hasCatenaryAt(bl.s) }; })()`,
+    `(() => { const a = window.app, out = a.sim.stops.get('main-out'), back = a.sim.stops.get('main-in'); const st = out.find((s) => s.id === 'standard'), gu = out.find((s) => s.id === 'gare-des-guillemins'), bl = out.find((s) => s.id === 'blonden'); return { first: out[0].id, outEnd: out[out.length - 1].id, returnStart: back[0].id, returnEnd: back[back.length - 1].id, reversedStops: out.length === back.length && out.every((s, i) => s.id === back[back.length - 1 - i].id), wireAtStandard: a.sim.playerTrack.hasCatenaryAt(st.s), wireAtGuillemins: a.sim.playerTrack.hasCatenaryAt(gu.s + 50), wireAtBlonden: a.sim.playerTrack.hasCatenaryAt(bl.s) }; })()`,
   );
-  note(`  Général Leman extension: ${JSON.stringify(route)}`);
-  if (route.first !== 'general-leman' || route.outEnd !== 'place-saint-lambert' || route.returnStart !== 'place-saint-lambert' || route.returnEnd !== 'general-leman' || !route.reversedStops || route.wireAtGuillemins || !route.wireAtBlonden) {
+  note(`  Standard extension: ${JSON.stringify(route)}`);
+  if (route.first !== 'standard' || route.outEnd !== 'place-saint-lambert' || route.returnStart !== 'place-saint-lambert' || route.returnEnd !== 'standard' || !route.reversedStops || !route.wireAtStandard || route.wireAtGuillemins || !route.wireAtBlonden) {
     errors.push(`[extension] wrong endpoint, return path, or battery/catenary section: ${JSON.stringify(route)}`);
   }
-  await shot(page, '01b-general-leman-extension');
+  await shot(page, '01b-standard-extension');
   const guilleminsS = await stopS(page, 'gare-des-guillemins');
   await ev(page, `window.app.teleport(${guilleminsS + 50}, 0)`);
   const battery = await ev<{ source: string; panto: number }>(page, '({ source: window.app.sim.player.state.powerSource, panto: window.app.sim.player.state.pantograph })');
@@ -369,7 +370,7 @@ if (want('summary')) {
   await shot(page, '31-summary');
   note(`  state ${await ev<string>(page, 'window.app.state')}`);
   const returnText = await ev<string>(page, `document.querySelector('.sm-return')?.textContent?.trim() ?? ''`);
-  if (!returnText.includes('Général Leman')) errors.push(`[summary] return button does not target Général Leman: ${returnText}`);
+  if (!returnText.includes('Standard')) errors.push(`[summary] return button does not target Standard: ${returnText}`);
   await page.click('.sm-return');
   await page.waitForFunction(() => (window as unknown as { app?: { state: string } }).app?.state === 'running', null, { timeout: 30_000 });
   const returnTrack = await ev<string>(page, 'window.app.sim.entry.trackId');

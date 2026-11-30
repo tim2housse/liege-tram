@@ -1,5 +1,5 @@
 /**
- * 'stations' world part: the nine tram stops of the segment (platforms, shelters, totems, information, equipment).
+ * 'stations' world part: the thirteen tram stops of the segment (platforms, shelters, totems, information, equipment).
  * See docs/ARCHITECTURE.md "World parts". Draw calls per station: paving, tactile, solid, glass, atlas, display
  * (both platforms of a stop are merged); everything is merged per station, so frustum culling works per stop.
  */

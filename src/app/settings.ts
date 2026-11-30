@@ -11,8 +11,11 @@
 import type { QualityTier, WeatherKind } from '../core/contracts.ts';
 import type { HudLayout, MenuSettings } from '../ui/index.ts';
 
-const KEY = 'liege-tram.settings.v2';
-const LEGACY_KEY = 'liege-tram.settings.v1';
+const KEY = 'liege-tram.settings.v3';
+const LEGACY_KEYS = [
+  { key: 'liege-tram.settings.v2', startOffset: 4, stopCount: 9 },
+  { key: 'liege-tram.settings.v1', startOffset: 5, stopCount: 8 },
+] as const;
 
 export interface StoredSettings extends MenuSettings {
   /** True once the user picked a quality tier in the menu (otherwise the automatic choice is used). */
@@ -51,12 +54,18 @@ export function loadSettings(): StoredSettings {
   let migrated = false;
   try {
     const current = localStorage.getItem(KEY);
-    const raw = current ?? localStorage.getItem(LEGACY_KEY);
+    const legacy = current === null
+      ? LEGACY_KEYS.map((version) => ({ ...version, raw: localStorage.getItem(version.key) })).find((version) => version.raw !== null)
+      : undefined;
+    const raw = current ?? legacy?.raw ?? null;
     if (raw) {
       const p = JSON.parse(raw) as Partial<StoredSettings>;
       s = { ...s, ...p, assists: { ...s.assists, ...(p.assists ?? {}) } };
-      if (current === null) {
-        s.startStop = (typeof p.startStop === 'number' && Number.isInteger(p.startStop) ? p.startStop : DEFAULTS.startStop) + 1;
+      if (legacy) {
+        const previousStop = typeof p.startStop === 'number' && Number.isInteger(p.startStop) && p.startStop >= 0 && p.startStop < legacy.stopCount
+          ? p.startStop
+          : 0;
+        s.startStop = previousStop + legacy.startOffset;
         migrated = true;
       }
     }
