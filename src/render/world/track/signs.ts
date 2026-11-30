@@ -20,7 +20,7 @@ import { CHUNK_LEN, distToPolygon, standHeight } from './layout.ts';
 import { MAX_SIGNALS } from './material.ts';
 
 const POLE = [0.323, 0.341, 0.366];
-const CELLS = 8;
+const CELLS = 16;
 const CELL_PX = 128;
 
 export interface SignalInstance {
@@ -56,8 +56,12 @@ export class SignAtlas {
   cell(key: string, draw: (g: CanvasRenderingContext2D, w: number, h: number) => void): number[] {
     let i = this.keys.get(key);
     if (i === undefined) {
+      if (this.next >= CELLS * CELLS) {
+        throw new Error(
+          `SignAtlas capacity exceeded (${CELLS * CELLS} unique signs)`,
+        );
+      }
       i = this.next++;
-      if (i >= CELLS * CELLS) i = CELLS * CELLS - 1;
       this.keys.set(key, i);
       const x = (i % CELLS) * CELL_PX, y = Math.floor(i / CELLS) * CELL_PX;
       const g = this.ctx;
