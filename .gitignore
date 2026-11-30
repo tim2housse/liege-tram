@@ -16,3 +16,5 @@ marketing/teaser/*.mp4
 __pycache__
 public/data/ground-tmp-*
 tools/facade-survey/.cache
+public/data/world.backup.json
+
