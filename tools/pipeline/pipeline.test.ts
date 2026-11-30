@@ -16,7 +16,7 @@ describe('surface-road classification', () => {
     expect(isSurfaceRoad({ highway: 'service', tunnel: 'building_passage' })).toBe(true);
   });
 
-  it('excludes underground tunnels, including ways identified by a negative layer', () => {
+  it('excludes explicitly tagged underground tunnels and locations', () => {
     expect(isSurfaceRoad({ highway: 'primary', tunnel: 'yes' })).toBe(false);
     expect(isSurfaceRoad({ highway: 'service', tunnel: 'culvert' })).toBe(false);
     expect(isSurfaceRoad({ highway: 'secondary', location: 'underground' })).toBe(false);
