@@ -8,6 +8,18 @@ import { polygonsOf, type OsmWay, type Tags } from './osm.ts';
 
 const SKIP_HIGHWAY = /^(proposed|abandoned|razed|disused|platform|elevator|bus_stop|services|rest_area|emergency_bay|construction|traffic_island|corridor)$/;
 
+/**
+ * Surface-road policy: underground ways are not drivable surface geometry.
+ * OSM's layer=-1 is also treated as underground when tunnel tagging is absent.
+ * building_passage is retained because it describes a ground-level passage
+ * through a building, not a subterranean tunnel.
+ */
+export function isSurfaceRoad(t: Tags): boolean {
+  const tunnel = !!t.tunnel && t.tunnel !== 'no' && t.tunnel !== 'building_passage';
+  const layer = num(t.layer) ?? 0;
+  return !tunnel && layer >= 0;
+}
+
 const LANES_DEFAULT: Record<string, number> = {
   motorway: 2, trunk: 2, primary: 2, secondary: 2, tertiary: 2, unclassified: 2, residential: 2,
   motorway_link: 1, trunk_link: 1, primary_link: 1, secondary_link: 1, tertiary_link: 1,
@@ -78,6 +90,7 @@ export async function buildRoads(ctx: Ctx): Promise<RoadInternal[]> {
   for (const w of idx.ways.values()) {
     const t = w.tags;
     if (!t?.highway || SKIP_HIGHWAY.test(t.highway)) continue;
+    if (!isSurfaceRoad(t)) continue; // underground roads must not enter the surface traffic graph
     if (t.area === 'yes') continue; // pedestrian areas → areas
     ways.push(w);
   }
