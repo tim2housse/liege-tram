@@ -4,9 +4,30 @@ import type { Vec2 } from '../../src/core/contracts.ts';
 import { LocalFrame, fromLambert2008, haversine, toLambert2008, toLambert72 } from './geo.ts';
 import { ensureCCW, resample, signedAreaCCW } from './geom.ts';
 import { OsmIndex } from './osm.ts';
+import { isSurfaceRoad } from './streets.ts';
 import { curvature3, equaliseSpacing, minRadius, projectS, smoothTrack, spacingProfile, stitchRoute } from './tracks.ts';
 import { cumulative } from './geom.ts';
 import { buildZones, harmoniseProfiles, zoneAt } from './speedzones.ts';
+
+describe('surface-road classification', () => {
+  it('keeps ordinary surface roads and explicit building passages', () => {
+    expect(isSurfaceRoad({ highway: 'residential' })).toBe(true);
+    expect(isSurfaceRoad({ highway: 'service', tunnel: 'no' })).toBe(true);
+    expect(isSurfaceRoad({ highway: 'service', tunnel: 'building_passage' })).toBe(true);
+  });
+
+  it('excludes underground tunnels, including ways identified by a negative layer', () => {
+    expect(isSurfaceRoad({ highway: 'primary', tunnel: 'yes' })).toBe(false);
+    expect(isSurfaceRoad({ highway: 'service', tunnel: 'culvert' })).toBe(false);
+    expect(isSurfaceRoad({ highway: 'secondary', layer: '-1' })).toBe(false);
+    expect(isSurfaceRoad({ highway: 'tertiary', tunnel: 'yes', layer: '-2' })).toBe(false);
+  });
+
+  it('retains bridges and elevated surface roads', () => {
+    expect(isSurfaceRoad({ highway: 'primary', bridge: 'yes', layer: '1' })).toBe(true);
+    expect(isSurfaceRoad({ highway: 'residential', layer: '0' })).toBe(true);
+  });
+});
 
 describe('projections', () => {
   // Reference values from the SPW GeometryServer (Utilities/Geometry/GeometryServer/project), 2026-11-12.
