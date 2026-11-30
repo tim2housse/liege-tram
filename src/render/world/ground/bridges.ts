@@ -7,10 +7,16 @@
 import type { Vec2 } from '../../../core/contracts.ts';
 import type { GroundModel } from '../../../world/ground.ts';
 import type { RoadData } from '../../../world/schema.ts';
+import { DIM } from '../types.ts';
 import { GeoBuilder } from './builder.ts';
 import { CLS } from './format.ts';
 
 const key = (x: number, z: number) => `${Math.round(x * 20)},${Math.round(z * 20)}`;
+const smoothstep = (t: number): number => {
+  const x = Math.max(0, Math.min(1, t));
+  return x * x * (3 - 2 * x);
+};
+const WIRE_CLEARANCE = 0.4;
 
 export interface WaterBody { ring: Vec2[]; level: number; box: [number, number, number, number] }
 
@@ -119,6 +125,9 @@ export function buildBridgesAndTunnels(g: GeoBuilder, roads: RoadData[], ground:
     const topCls = carriage ? CLS.asphalt : r.kind === 'cycleway' ? CLS.cycle : CLS.pavers;
     const bridgeFace = CLS.bridge;
     const camber = L > 60 ? Math.min(1.0, L / 200) : 0;
+    // Bridge elevations may follow terrain in the data; upper layers need a continuous profile above the contact wire.
+    const elevatedOverTrack = r.layer === undefined || r.layer > 0;
+    const maxStep = elevatedOverTrack ? 4 : 8;
     const profileS = new Float64Array(r.points.length);
     for (let k = 1; k < r.points.length; k++) {
       const p = r.points[k], q = r.points[k - 1];
@@ -141,7 +150,7 @@ export function buildBridgesAndTunnels(g: GeoBuilder, roads: RoadData[], ground:
       if (k > 0) {
         const q = r.points[k - 1];
         const seg = Math.hypot(p[0] - q[0], p[2] - q[2]);
-        const n = Math.max(1, Math.ceil(seg / 8));
+        const n = Math.max(1, Math.ceil(seg / maxStep));
         for (let m = 1; m <= n; m++) pts.push({ x: q[0] + ((p[0] - q[0]) * m) / n, z: q[2] + ((p[2] - q[2]) * m) / n, s: s + (seg * m) / n });
         s += seg;
       } else pts.push({ x: p[0], z: p[2], s: 0 });
@@ -151,6 +160,43 @@ export function buildBridgesAndTunnels(g: GeoBuilder, roads: RoadData[], ground:
       const endCorrection = (ya - sourceYa) * (1 - t) + (yb - sourceYb) * t;
       return profileYAt(ss) + endCorrection + 4 * camber * t * (1 - t);
     };
+    const clearanceRanges: { s0: number; s1: number; lift: number }[] = [];
+    if (elevatedOverTrack) {
+      const trackRadius = hw + DIM.trackOwnHalfWidth;
+      let range: { s0: number; s1: number; lift: number } | null = null;
+      const flushRange = () => {
+        if (range) clearanceRanges.push(range);
+        range = null;
+      };
+      for (const p of pts) {
+        if (ground.corridorDistance(p.x, p.z) > trackRadius) {
+          flushRange();
+          continue;
+        }
+        const requiredTop = ground.heightAt(p.x, p.z) + DIM.wireHeight + WIRE_CLEARANCE + thick;
+        const lift = Math.max(0, requiredTop - yAt(p.s));
+        if (range && p.s - range.s1 <= maxStep * 1.5) {
+          range.s1 = p.s;
+          range.lift = Math.max(range.lift, lift);
+        } else {
+          flushRange();
+          range = { s0: p.s, s1: p.s, lift };
+        }
+      }
+      flushRange();
+    }
+    const deckYAt = (ss: number): number => {
+      let lift = 0;
+      for (const range of clearanceRanges) {
+        const ramp = ss < range.s0
+          ? (range.s0 > 0 ? smoothstep(ss / range.s0) : 1)
+          : ss > range.s1
+            ? (L > range.s1 ? smoothstep((L - ss) / (L - range.s1)) : 1)
+            : 1;
+        lift = Math.max(lift, range.lift * ramp);
+      }
+      return yAt(ss) + lift;
+    };
     // deck: top, cornices, sides, underside
     let prev: number[] | null = null;
     for (let k = 0; k < pts.length; k++) {
@@ -159,7 +205,7 @@ export function buildBridgesAndTunnels(g: GeoBuilder, roads: RoadData[], ground:
       const tx0 = q.x - o.x, tz0 = q.z - o.z;
       const tl = Math.hypot(tx0, tz0) || 1;
       const nx = -tz0 / tl, nz = tx0 / tl;
-      const y = yAt(p.s);
+      const y = deckYAt(p.s);
       const cur = [
         g.v(p.x + nx * hw, y, p.z + nz * hw, 0, 1, 0, p.s, hw, topCls, 0, 255, Math.round(hw * 10)),
         g.v(p.x - nx * hw, y, p.z - nz * hw, 0, 1, 0, p.s, -hw, topCls, 0, 255, Math.round(hw * 10)),
@@ -189,7 +235,7 @@ export function buildBridgesAndTunnels(g: GeoBuilder, roads: RoadData[], ground:
           const q = pts[Math.min(pts.length - 1, k + 1)], o = pts[Math.max(0, k - 1)];
           const tl = Math.hypot(q.x - o.x, q.z - o.z) || 1;
           const nx = (-(q.z - o.z) / tl) * sgn, nz = ((q.x - o.x) / tl) * sgn; // outward
-          const y = yAt(p.s);
+          const y = deckYAt(p.s);
           const ox = p.x + nx * hw, oz = p.z + nz * hw, ix = p.x + nx * (hw - pw), iz = p.z + nz * (hw - pw);
           const cur = [
             g.v(ix, y, iz, -nx, 0, -nz, p.s, y, bridgeFace), g.v(ix, y + ph, iz, -nx, 0, -nz, p.s, y + ph, bridgeFace),
@@ -214,7 +260,7 @@ export function buildBridgesAndTunnels(g: GeoBuilder, roads: RoadData[], ground:
         const p = pts[k], q = pts[k + 1];
         const t = (ss - p.s) / Math.max(1e-6, q.s - p.s);
         const x = p.x + (q.x - p.x) * t, z = p.z + (q.z - p.z) * t;
-        const top = yAt(ss) - thick;
+        const top = deckYAt(ss) - thick;
         const wl = waterBelow(x, z);
         const bottom = wl !== null ? wl - 1.5 : ground.heightAt(x, z) - 0.3;
         if (top - bottom < 2.5) continue;
