@@ -10,14 +10,13 @@ const SKIP_HIGHWAY = /^(proposed|abandoned|razed|disused|platform|elevator|bus_s
 
 /**
  * Surface-road policy: underground ways are not drivable surface geometry.
- * OSM's layer=-1 is also treated as underground when tunnel tagging is absent.
- * building_passage is retained because it describes a ground-level passage
- * through a building, not a subterranean tunnel.
+ * Explicit underground location tagging is also respected. A negative OSM
+ * layer alone is not sufficient: roads can pass beneath bridges while remaining
+ * at surface level. building_passage is retained because it is not subterranean.
  */
 export function isSurfaceRoad(t: Tags): boolean {
   const tunnel = !!t.tunnel && t.tunnel !== 'no' && t.tunnel !== 'building_passage';
-  const layer = num(t.layer) ?? 0;
-  return !tunnel && layer >= 0;
+  return !tunnel && t.location !== 'underground';
 }
 
 const LANES_DEFAULT: Record<string, number> = {
