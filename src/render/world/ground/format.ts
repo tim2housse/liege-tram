@@ -43,9 +43,10 @@ export const CLS = {
   pitch: 26, // sports pitch / playground
   dark: 27, // tunnel mouths (runtime)
   ballast: 28, // railway land
+  bridge: 29, // cast-concrete bridge sides and parapets (runtime)
 } as const;
 export type SurfaceClass = (typeof CLS)[keyof typeof CLS];
-export const CLASS_COUNT = 29;
+export const CLASS_COUNT = 30;
 
 /** Vertex flag bits (vertex attribute `surf.y` high bits are NOT used: flags are stored separately in the bake). */
 export const FLAG = { raised: 1 } as const;

@@ -415,6 +415,15 @@ describe('incidents', () => {
 describe.skipIf(!existsSync(REAL))('real world (Général Leman -> Saint-Lambert)', () => {
   const world = JSON.parse(readFileSync(REAL, 'utf8')) as WorldData;
 
+  it('keeps pedestrians clear of the Place Ferrer platform edge during departure', () => {
+    const { sim, life } = setup({ world, hour: 12, station: 1, ai: false, seed: 1 });
+    run(sim, 60);
+    const platform = life.debug.walk.platforms.find((p) => p.stationId === 'place-ferrer' && p.trackId === 'main-out');
+    if (platform === undefined) throw new Error('Place Ferrer main-out platform is missing');
+    expect(life.debug.walk.nodes[platform.accessNode]?.edges.length ?? 0).toBeGreaterThan(0);
+    expect(life.stats.interaction.collisionsPed, life.debug.interaction.lastHit).toBe(0);
+  }, 60_000);
+
   it('builds the lane graph and walk graph with the expected structure', () => {
     const { life } = setup({ world, hour: 12 });
     const n = life.debug.net.stats;

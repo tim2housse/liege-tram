@@ -7,6 +7,7 @@
  *   monuments.ts    boulevard d'Avroy: monument Charles Rogier, equestrian Charlemagne, Monument national à la Résistance
  *   opera.ts        Opéra Royal de Wallonie (neoclassical front, colonnade, pediment, the dark 2012 stage box)
  *   lambert.ts      Palais des Princes-Évêques (Place Saint-Lambert façade, wings, roofs, clock turret)
+ *   stadium.ts      Stade Maurice-Dufrasne (red exterior, open canopy and seating bowl)
  *
  * Materials (materials.ts) are procedural and driven by the sky uniforms (night lighting, wetness, snow).
  * update(): per landmark, a camera-distance test switching near / far / hidden (no allocation).
@@ -19,6 +20,7 @@ import { buildParadis } from './paradis.ts';
 import { buildMonuments } from './monuments.ts';
 import { buildOpera } from './opera.ts';
 import { buildLambert } from './lambert.ts';
+import { buildStandardStadium } from './stadium.ts';
 import { createLandmarkMaterials } from './materials.ts';
 
 const factory: WorldPartFactory = (build: WorldBuildContext): WorldPart => {
@@ -32,9 +34,10 @@ const factory: WorldPartFactory = (build: WorldBuildContext): WorldPart => {
   const env: BuildEnv = { ground, world, mats, cheap, shadows: q.shadows, trackDist };
 
   const list: Landmark[] = [];
-  const add = (f: (e: BuildEnv) => Landmark) => {
+  const add = (f: (e: BuildEnv) => Landmark | null) => {
     try {
       const l = f(env);
+      if (!l) return;
       list.push(l);
       group.add(l.near);
       if (l.far) {
@@ -47,8 +50,9 @@ const factory: WorldPartFactory = (build: WorldBuildContext): WorldPart => {
   };
   add(buildGuillemins);
   add(buildParadis);
-  add((e) => buildOpera(e) as Landmark);
-  add((e) => buildLambert(e) as Landmark);
+  add(buildOpera);
+  add(buildLambert);
+  add(buildStandardStadium);
   try {
     for (const l of buildMonuments(env)) add(() => l);
   } catch (e) {

@@ -74,18 +74,23 @@ export function buildBridgesAndTunnels(g: GeoBuilder, roads: RoadData[], ground:
   br.forEach((r, i) => {
     const a = r.points[0], b = r.points[r.points.length - 1];
     const ka = key(a[0], a[2]), kb = key(b[0], b[2]);
-    for (const [k, p] of [[ka, a], [kb, b]] as const) if (!nodes.has(k)) nodes.set(k, { x: p[0], z: p[2], y: 0, fixed: false, nb: [] });
+    for (const [k, p] of [[ka, a], [kb, b]] as const) if (!nodes.has(k)) nodes.set(k, { x: p[0], z: p[2], y: p[1], fixed: false, nb: [] });
     nodes.get(ka)!.nb.push({ k: kb, L: lens[i] });
     nodes.get(kb)!.nb.push({ k: ka, L: lens[i] });
   });
   for (const [k, n] of nodes) {
-    if (openKeys.has(k) || n.nb.length <= 1) {
+    if (openKeys.has(k)) {
       n.fixed = true;
       n.y = ground.heightAt(n.x, n.z);
+    } else if (n.nb.length <= 1) {
+      n.fixed = true;
     }
   }
   const free = [...nodes.values()].filter((n) => !n.fixed);
-  const fixedMean = [...nodes.values()].filter((n) => n.fixed).reduce((s, n, _, a) => s + n.y / a.length, 0);
+  const fixed = [...nodes.values()].filter((n) => n.fixed);
+  const fixedMean = fixed.length > 0
+    ? fixed.reduce((s, n) => s + n.y / fixed.length, 0)
+    : [...nodes.values()].reduce((s, n) => s + n.y / nodes.size, 0);
   for (const n of free) n.y = fixedMean;
   for (let it = 0; it < 200; it++) {
     for (const n of free) {
@@ -112,7 +117,22 @@ export function buildBridgesAndTunnels(g: GeoBuilder, roads: RoadData[], ground:
     const hw = Math.max(0.8, r.width / 2) + (carriage ? 0.3 : 0.1);
     const thick = Math.min(1.8, 0.55 + L * 0.006);
     const topCls = carriage ? CLS.asphalt : r.kind === 'cycleway' ? CLS.cycle : CLS.pavers;
+    const bridgeFace = CLS.bridge;
     const camber = L > 60 ? Math.min(1.0, L / 200) : 0;
+    const profileS = new Float64Array(r.points.length);
+    for (let k = 1; k < r.points.length; k++) {
+      const p = r.points[k], q = r.points[k - 1];
+      profileS[k] = profileS[k - 1] + Math.hypot(p[0] - q[0], p[2] - q[2]);
+    }
+    const profileYAt = (ss: number): number => {
+      let i = 1;
+      while (i < profileS.length - 1 && profileS[i] < ss) i++;
+      const a = r.points[i - 1], b = r.points[i];
+      const span = profileS[i] - profileS[i - 1];
+      const t = span > 1e-6 ? (ss - profileS[i - 1]) / span : 0;
+      return a[1] + (b[1] - a[1]) * t;
+    };
+    const sourceYa = profileYAt(0), sourceYb = profileYAt(L);
     // densify
     const pts: { x: number; z: number; s: number }[] = [];
     let s = 0;
@@ -128,7 +148,8 @@ export function buildBridgesAndTunnels(g: GeoBuilder, roads: RoadData[], ground:
     }
     const yAt = (ss: number) => {
       const t = ss / L;
-      return ya + (yb - ya) * t + 4 * camber * t * (1 - t);
+      const endCorrection = (ya - sourceYa) * (1 - t) + (yb - sourceYb) * t;
+      return profileYAt(ss) + endCorrection + 4 * camber * t * (1 - t);
     };
     // deck: top, cornices, sides, underside
     let prev: number[] | null = null;
@@ -142,12 +163,12 @@ export function buildBridgesAndTunnels(g: GeoBuilder, roads: RoadData[], ground:
       const cur = [
         g.v(p.x + nx * hw, y, p.z + nz * hw, 0, 1, 0, p.s, hw, topCls, 0, 255, Math.round(hw * 10)),
         g.v(p.x - nx * hw, y, p.z - nz * hw, 0, 1, 0, p.s, -hw, topCls, 0, 255, Math.round(hw * 10)),
-        g.v(p.x + nx * hw, y - thick, p.z + nz * hw, nx, 0, nz, p.s, y - thick, CLS.wall),
-        g.v(p.x + nx * hw, y + 0.02, p.z + nz * hw, nx, 0, nz, p.s, y, CLS.wall),
-        g.v(p.x - nx * hw, y - thick, p.z - nz * hw, -nx, 0, -nz, p.s, y - thick, CLS.wall),
-        g.v(p.x - nx * hw, y + 0.02, p.z - nz * hw, -nx, 0, -nz, p.s, y, CLS.wall),
-        g.v(p.x + nx * hw, y - thick, p.z + nz * hw, 0, -1, 0, p.s, hw, CLS.wall),
-        g.v(p.x - nx * hw, y - thick, p.z - nz * hw, 0, -1, 0, p.s, -hw, CLS.wall),
+        g.v(p.x + nx * hw, y - thick, p.z + nz * hw, nx, 0, nz, p.s, y - thick, bridgeFace),
+        g.v(p.x + nx * hw, y + 0.02, p.z + nz * hw, nx, 0, nz, p.s, y, bridgeFace),
+        g.v(p.x - nx * hw, y - thick, p.z - nz * hw, -nx, 0, -nz, p.s, y - thick, bridgeFace),
+        g.v(p.x - nx * hw, y + 0.02, p.z - nz * hw, -nx, 0, -nz, p.s, y, bridgeFace),
+        g.v(p.x + nx * hw, y - thick, p.z + nz * hw, 0, -1, 0, p.s, hw, bridgeFace),
+        g.v(p.x - nx * hw, y - thick, p.z - nz * hw, 0, -1, 0, p.s, -hw, bridgeFace),
       ];
       if (prev) {
         g.quad(prev[0], cur[0], cur[1], prev[1], 0, 1, 0);
@@ -171,9 +192,9 @@ export function buildBridgesAndTunnels(g: GeoBuilder, roads: RoadData[], ground:
           const y = yAt(p.s);
           const ox = p.x + nx * hw, oz = p.z + nz * hw, ix = p.x + nx * (hw - pw), iz = p.z + nz * (hw - pw);
           const cur = [
-            g.v(ix, y, iz, -nx, 0, -nz, p.s, y, CLS.wall), g.v(ix, y + ph, iz, -nx, 0, -nz, p.s, y + ph, CLS.wall),
-            g.v(ix, y + ph, iz, 0, 1, 0, p.s, 0, CLS.wall), g.v(ox, y + ph, oz, 0, 1, 0, p.s, pw, CLS.wall),
-            g.v(ox, y + ph, oz, nx, 0, nz, p.s, y + ph, CLS.wall), g.v(ox, y - 0.05, oz, nx, 0, nz, p.s, y, CLS.wall),
+            g.v(ix, y, iz, -nx, 0, -nz, p.s, y, bridgeFace), g.v(ix, y + ph, iz, -nx, 0, -nz, p.s, y + ph, bridgeFace),
+            g.v(ix, y + ph, iz, 0, 1, 0, p.s, 0, bridgeFace), g.v(ox, y + ph, oz, 0, 1, 0, p.s, pw, bridgeFace),
+            g.v(ox, y + ph, oz, nx, 0, nz, p.s, y + ph, bridgeFace), g.v(ox, y - 0.05, oz, nx, 0, nz, p.s, y, bridgeFace),
           ];
           if (prev) {
             g.quad(prev[0], cur[0], cur[1], prev[1], -nx, 0, -nz);
@@ -202,7 +223,7 @@ export function buildBridgesAndTunnels(g: GeoBuilder, roads: RoadData[], ground:
         // pier: a wall across the deck, 1.4 m thick
         const nx = -tz, nz = tx;
         const half = hw * 0.75;
-        box(g, x - nx * half, z - nz * half, x + nx * half, z + nz * half, 0.7, bottom, top, bottom, top, CLS.wall);
+        box(g, x - nx * half, z - nz * half, x + nx * half, z + nz * half, 0.7, bottom, top, bottom, top, bridgeFace);
       }
     }
   });
