@@ -306,9 +306,10 @@ export interface SegmentTrack {
 /**
  * Lateral spacing equalisation: where the two tracks run parallel (< 9 m apart, < 12° apart), each
  * track is moved by half the difference between the measured spacing and a heavily smoothed spacing
- * profile, so that the gap is steady while the shared centreline is untouched.
+ * profile (at least 3.2 m), so that the gap is steady while the shared centreline is untouched.
  */
 export function equaliseSpacing(a: Vec2[], b: Vec2[], sigma = 30): { a: Vec2[]; b: Vec2[]; before: number[]; after: number[] } {
+  const maxShift = 0.2;
   const fix = (p: Vec2[], q: Vec2[]) => {
     const prof = spacingProfile(p, q);
     const valid = prof.parallel.map((v, i) => v && prof.lat[i] > 2 && prof.lat[i] < 9);
@@ -320,13 +321,13 @@ export function equaliseSpacing(a: Vec2[], b: Vec2[], sigma = 30): { a: Vec2[]; 
     });
     const num = gaussian1D(med.map((v, i) => (valid[i] ? v : 0)), sigma);
     const den = gaussian1D(valid.map((v) => (v ? 1 : 0)), sigma);
-    const target = num.map((v, i) => (den[i] > 1e-3 ? v / den[i] : prof.lat[i]));
+    const target = num.map((v, i) => Math.max(3.2, den[i] > 1e-3 ? v / den[i] : prof.lat[i]));
     // Weight ramps in over the edges of parallel runs.
     const mask = gaussian1D(valid.map((v) => (v ? 1 : 0)), 6).map((v, i) => (valid[i] ? Math.min(1, Math.max(0, (v - 0.5) * 2)) : 0));
     const tg = tangents(p);
     const out = p.map((pt, i) => {
       const n = leftNormal(tg[i][0], tg[i][1]);
-      const d = ((prof.lat[i] - target[i]) / 2) * mask[i];
+      const d = Math.max(-maxShift, Math.min(maxShift, ((prof.lat[i] - target[i]) / 2) * mask[i]));
       return [pt[0] + n[0] * d, pt[1] + n[1] * d] as Vec2;
     });
     return { out, lat: prof.lat, valid };

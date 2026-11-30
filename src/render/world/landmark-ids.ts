@@ -8,8 +8,13 @@ export const HAND_MODELLED_LANDMARK_IDS: ReadonlySet<string> = new Set<string>([
   'lm-w55801871', // Opéra Royal de Wallonie
   'lm-r557864', // Palais des Princes-Évêques (r557864 + neo-Gothic west wing w55616460)
 ]);
+export const STANDARD_STADIUM_BUILDING_IDS: ReadonlySet<string> = new Set<string>([
+  'w147548064', // Stade Maurice-Dufrasne: east stand
+  'w147548068', // Stade Maurice-Dufrasne: main stand
+]);
 export const HAND_MODELLED_BUILDING_IDS: ReadonlySet<string> = new Set<string>([
   'w549525400', // Guillemins station complex outline (train_station, 27.7 m block) — replaced by the vault + undercroft
+  ...STANDARD_STADIUM_BUILDING_IDS,
 ]);
 
 /**

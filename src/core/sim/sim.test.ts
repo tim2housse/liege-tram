@@ -50,6 +50,32 @@ describe('construction and accessors', () => {
     expect(sim.line.view.nextStop.name).toBe('Pont');
     expect(() => new Simulation(world, { startStation: 'nope' })).toThrow();
   });
+
+  it('serves a first stop below the minimum tram position on the track', () => {
+    const shortStartWorld = {
+      ...world,
+      stations: world.stations.map((station) =>
+        station.id === 'st-0'
+          ? {
+              ...station,
+              platforms: station.platforms.map((platform) =>
+                platform.trackId === 'main-out' ? { ...platform, stopS: 3.7 } : platform,
+              ),
+            }
+          : station,
+      ),
+    };
+    const sim = new Simulation(shortStartWorld, { mode: 'ride', ai: false });
+    const minNoseS = Math.max(0, ...sim.spec.bogieOffsets);
+    const events = collect(sim);
+
+    expect(sim.stops.get('main-out')?.[0].s).toBeCloseTo(minNoseS, 6);
+    expect(sim.player.state.s).toBeCloseTo(minNoseS, 6);
+    expect(sim.line.currentStop?.id).toBe('st-0');
+    runFor(sim, 20, () => sim.line.view.atStop);
+    expect(sim.line.view.atStop).toBe(true);
+    expect(events.some((event) => event.type === 'score' && event.reason === 'Portes déverrouillées hors quai')).toBe(false);
+  });
 });
 
 describe('autopilot ride over the whole line', () => {

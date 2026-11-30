@@ -230,7 +230,8 @@ export class LineService {
     this.holdForSchedule = o.holdForSchedule ?? true;
     this.minOpenTime = o.minOpenTime ?? 8;
     this.announce = o.announce ?? true;
-    this.stops = collectStops(o.stations, o.track.id);
+    const minNoseS = Math.max(0, ...o.tram.spec.bogieOffsets);
+    this.stops = collectStops(o.stations, o.track.id, minNoseS);
     const bodyLength = o.tram.spec.moduleLengths.reduce((a, b) => a + b, 0);
     this.profile = SpeedProfile.of(o.track, bodyLength);
     this.timetable = new Timetable(this.stops, o.track, { bodyLength, ...o.timetable });

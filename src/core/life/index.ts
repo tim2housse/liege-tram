@@ -130,6 +130,7 @@ export function createCityLife(world: WorldData, sim: Simulation, opts: LifeOpti
   const density = opts.density ?? 1;
   const enableTraffic = opts.traffic !== false;
   const enablePeds = opts.pedestrians !== false;
+  const incidentRate = opts.incidentRate ?? 0.1;
 
   const tracks = new TrackIndex(sim.tracks.values());
   const trackIdxById = new Map<string, number>();
@@ -137,10 +138,10 @@ export function createCityLife(world: WorldData, sim: Simulation, opts: LifeOpti
 
   const net = new RoadNetwork(world, tracks, seed);
   const walk = new WalkGraph(world, net, tracks);
-  const traffic = new Traffic(net, { radius, maxVehicles, density: density * (opts.vehicleDensity ?? 1), seed, incidentRate: opts.incidentRate ?? 0.35 });
+  const traffic = new Traffic(net, { radius, maxVehicles, density: density * (opts.vehicleDensity ?? 1), seed, incidentRate });
   const peds = new Pedestrians(walk, sim, { radius, maxPeds, density: density * (opts.pedestrianDensity ?? 1), seed });
   const interaction = new TramInteraction(sim, tracks, traffic, peds);
-  const director = new IncidentDirector(sim, tracks, traffic, interaction, opts.incidentRate ?? 0.35, seed);
+  const director = new IncidentDirector(sim, tracks, traffic, interaction, incidentRate, seed);
   const parked = buildParked(net, world.areas, opts.parkedDensity ?? 1, seed);
 
   const vCap = maxVehicles + 40;

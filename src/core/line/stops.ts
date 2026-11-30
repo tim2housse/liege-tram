@@ -31,12 +31,12 @@ export function stationImportance(name: string, index: number, count: number): n
   return v;
 }
 
-/** Platforms of `trackId`, sorted by stop position. */
-export function collectStops(stations: readonly StationData[], trackId: string): LineStop[] {
+/** Platforms of `trackId`, sorted by stop position. `minNoseS` keeps stops reachable when the tram must fit on the track. */
+export function collectStops(stations: readonly StationData[], trackId: string, minNoseS = 0): LineStop[] {
   const raw: { id: string; name: string; s: number; side: 'left' | 'right' }[] = [];
   for (const st of stations) {
     for (const p of st.platforms) {
-      if (p.trackId === trackId) raw.push({ id: st.id, name: st.name, s: p.stopS, side: p.side });
+      if (p.trackId === trackId) raw.push({ id: st.id, name: st.name, s: Math.max(p.stopS, minNoseS), side: p.side });
     }
   }
   raw.sort((a, b) => a.s - b.s);

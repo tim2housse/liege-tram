@@ -134,6 +134,15 @@ describe('track stitching and smoothing', () => {
     expect(spread(after)).toBeLessThan(spread(before) * 0.3);
     expect(Math.abs(after.reduce((x, y) => x + y, 0) / after.length - 3.3)).toBeLessThan(0.05);
   });
+
+  it('keeps opposing tram tracks at least 3 m apart', () => {
+    const a: Vec2[] = resample([[0, 0], [0, -400]], 1);
+    const b: Vec2[] = resample([[-2.8, -400], [-2.8, 0]], 1);
+    const eq = equaliseSpacing(a, b);
+    const gaps = spacingProfile(eq.a, eq.b).lat.slice(50, 350);
+    expect(Math.min(...gaps)).toBeGreaterThanOrEqual(2.99);
+    expect(Math.max(...a.map((p, i) => Math.hypot(eq.a[i][0] - p[0], eq.a[i][1] - p[1])))).toBeLessThanOrEqual(0.201);
+  });
 });
 
 describe('speed-limit zones', () => {

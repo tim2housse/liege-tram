@@ -31,7 +31,7 @@ export interface Config {
 }
 
 export const DEFAULTS: Config = {
-  from: 'Général Leman',
+  from: 'Standard',
   to: 'Place Saint-Lambert',
   corridor: 500,
   skyline: 1500,

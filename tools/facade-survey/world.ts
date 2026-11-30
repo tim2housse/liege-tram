@@ -30,6 +30,8 @@ export function loadSurveyWorld(dir = 'public/data'): SurveyWorld {
   const tracks = world.tracks.map((t) => createTrackPath(t));
   const ground = createGroundSampler(world, terrain, tracks);
   const track = tracks.find((t) => t.id === 'main-out') ?? tracks[0];
-  const preps = prepareAll({ buildings: world.buildings, roads: world.roads, areas: world.areas, ground, track, detailDist: DETAIL_DIST, superTiles: 4 });
+  const guilleminsS = world.stations.find((s) => s.id === 'gare-des-guillemins')?.platforms.find((p) => p.trackId === 'main-out')?.stopS;
+  if (guilleminsS === undefined) throw new Error('facade survey: Gare des Guillemins is missing from world stations');
+  const preps = prepareAll({ buildings: world.buildings, roads: world.roads, areas: world.areas, ground, track, guilleminsS, detailDist: DETAIL_DIST, superTiles: 4 });
   return { world, ground, track, tracks, preps, frame: new LocalFrame(world.meta.origin.lat, world.meta.origin.lon) };
 }

@@ -125,6 +125,7 @@ export interface PrepContext {
   areas: AreaData[];
   ground: GroundModel;
   track: TrackPath | undefined;
+  guilleminsS: number;
   detailDist: number;
   /** Super-tile size in tiles (4 = 480 m). */
   superTiles: number;
@@ -304,7 +305,7 @@ export function prepareAll(pc: PrepContext): Prepared[] {
       if (d < bestD) (bestD = d), (routeS = trackS[k + 2]);
     }
     const block = (hashStr(`${Math.floor(cx / 70)},${Math.floor(cz / 70)}`) % 100000) / 100000;
-    const style = classify({ b, height: eavesY - gStreet, area, frontage: bestFrontLen, partyEdges, routeS, trackDist: b.trackDist, block, seed });
+    const style = classify({ b, height: eavesY - gStreet, area, frontage: bestFrontLen, partyEdges, routeS: routeS - pc.guilleminsS, trackDist: b.trackDist, block, seed });
     if (shape === 'gabled' && roofH < 0.6 && style.family !== 'industrial') shape = 'flat';
     if (shape === 'flat') roofH = 0;
 

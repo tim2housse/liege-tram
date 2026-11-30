@@ -1,7 +1,7 @@
 /**
  * Style classifier: picks a façade grammar per building from its data so that streets read as Liège.
  *
- * Families (what the reference photos show along Général Leman → Saint-Lambert):
+ * Families (what the reference photos show along Standard → Saint-Lambert):
  *  - terrace   19th-c. Mosan terraced house: red-brown brick, blue-limestone plinth / sills / keystone lintels /
  *              string courses, tall T-transom windows, wooden cornice, slate roof with dormers, party-wall chimneys.
  *              Variants: painted brick (white / cream / grey), brick with white stone bands (late 19th c.).
@@ -151,11 +151,11 @@ function tagColour(c?: string): number[] | null {
 }
 
 /**
- * Route zones (main-out arc length): 0-650 Guillemins / rue Paradis, 650-2060 boulevard d'Avroy,
+ * Route zones are relative to Guillemins: 0-650 rue Paradis, 650-2060 boulevard d'Avroy,
  * 2060-2650 boulevard de la Sauvenière, 2650+ Opéra / centre.
  */
 function zone(s: number, d: number): 'guillemins' | 'avroy' | 'sauveniere' | 'centre' | 'city' {
-  if (d > 260) return 'city';
+  if (d > 260 || s < -500) return 'city';
   if (s < 650) return 'guillemins';
   if (s < 2060) return 'avroy';
   if (s < 2650) return 'sauveniere';

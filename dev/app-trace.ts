@@ -29,13 +29,14 @@ for (const run of runs) {
     if (location.origin !== 'http://localhost:5173') return;
     localStorage.removeItem('liege-tram.settings.v1');
     localStorage.removeItem('liege-tram.settings.v2');
+    localStorage.removeItem('liege-tram.settings.v3');
   });
   page.on('pageerror', (e) => console.log('PAGEERR', String(e)));
   const q = `play=1&mode=ride&q=${opt.q ?? 'high'}&time=${TIMES[tn]}&weather=${opt.weather ?? 'clear'}&cam=${cam}&clock=1${opt.extra ? `&${opt.extra}` : ''}`;
   await page.goto(`http://localhost:5173/index.html?${q}`, { waitUntil: 'load' });
   await page.waitForFunction(() => (window as unknown as { app?: { state: string } }).app?.state === 'running', null, { timeout: 120000, polling: 250 });
   if (opt.js) await page.evaluate(opt.js);
-  // Keep the capture at the same place after moving the simulated route origin to Général Leman.
+  // Keep the capture at the same place after moving the simulated route origin to Standard.
   const s = opt.s === undefined ? await page.evaluate(() => {
     const stop = (window as unknown as { app: { sim: { stops: Map<string, { id: string; s: number }[]> } } }).app.sim.stops.get('main-out')!.find((x) => x.id === 'gare-des-guillemins')!;
     return stop.s + 1600 - 203.2;

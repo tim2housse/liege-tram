@@ -71,6 +71,22 @@ describe('station sequence', () => {
   const r = setup();
   r.auto(900, () => r.line.view.finished);
 
+  it('keeps a first stop reachable when the tram start is clamped to fit on the track', () => {
+    const stations = world.stations.map((station) =>
+      station.id === 'st-0'
+        ? { ...station, platforms: station.platforms.map((platform) => ({ ...platform, stopS: 3.7 })) }
+        : station,
+    );
+    const start = setup({ s: 3.7, line: { stations } });
+
+    expect(start.tram.state.s).toBeGreaterThan(3.7);
+    expect(start.line.currentStop?.id).toBe('st-0');
+    start.manual(2, manualControls({ doorRelease: start.line.currentStop!.side }));
+
+    expect(start.line.view.atStop).toBe(true);
+    expect(start.of('score').some((event) => event.reason.startsWith('Portes déverrouillées'))).toBe(false);
+  });
+
   it('serves every station of the track and finishes at the terminus', () => {
     expect(r.line.view.finished).toBe(true);
     expect(r.of('stationArrived').map((e) => e.name)).toEqual(['Gare', 'Opéra', 'Pont', 'Saint-Lambert', 'Terminus']);

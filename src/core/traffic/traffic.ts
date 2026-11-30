@@ -527,16 +527,24 @@ export class Traffic {
       }
       case EntryType.Tram: {
         const z = e.tram!;
-        if (v.ignoreZone === z) {
+        if (v.ignoreZone === z && v.incident !== Incident.None) {
           if (d < -0.2) return 0;
           this.zoneState(z, this.trams, this.time);
-          // incident vehicles still never enter with a tram close (unless they are already at the line: then the tram has seen them)
-          return v.incident !== Incident.None && v.incident !== Incident.LateTurn && d > 3 && (z.occupied || z.eta < 16) ? 4 : 0;
+          if (z.occupied) return 4;
+          const crossingSpeed = Math.max(v.v * 0.7, 3.0);
+          const tEnter = Math.max(0, d) / crossingSpeed;
+          const tClear = (e.b - e.a + v.len + 2.0) / crossingSpeed + 1.0;
+          const incidentDelay = v.incident === Incident.LateTurn ? 0 : v.incidentHold;
+          return z.eta < tEnter + incidentDelay + tClear + 1.5 ? 4 : 0;
         }
         if (d < -0.2) return 0; // already inside
         this.zoneState(z, this.trams, this.time);
         if (z.occupied) return 4;
         const comm = d < (v.v * v.v) / (2 * BRAKE_COMFORT) + 0.2;
+        const crossingSpeed = Math.max(v.v * 0.7, 3.0);
+        const tEnter = Math.max(0, d) / crossingSpeed;
+        const tClear = (e.b - e.a + v.len + 2.0) / crossingSpeed + 1.0;
+        if (z.eta < tEnter + tClear + 1.5) return 4;
         if (z.light === Light.Red) return comm && v.v > 4 ? 0 : 3;
         if (z.light === Light.Amber) return comm ? 0 : 3;
         // the junction right behind the crossing: do not stop on the rails waiting for its light or its queue
@@ -555,10 +563,7 @@ export class Traffic {
             if (f.s - f.len < e.b + v.len + 1.0 && (f.v < 3 || f.s - f.len < e.b)) return 4;
           }
         }
-        if (v.emergency && z.eta > 6) return 0;
-        const tClear = (e.b - e.a + v.len + 2.0) / Math.max(v.v + 1.0, 3.0) + 1.0;
-        if (z.light === Light.Green) return z.eta < 2.5 && !comm ? 4 : 0;
-        return z.eta < tClear + 1.5 && !(comm && z.eta > 3) ? 4 : 0;
+        return 0;
       }
     }
     return 0;

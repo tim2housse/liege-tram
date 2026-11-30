@@ -58,6 +58,12 @@ float gInOrtho(vec2 xz) {
   vec2 e = min(ouv, 1.0 - ouv);
   return smoothstep(0.0, 0.01, min(e.x, e.y));
 }
+float gLineGrid(float x, float period, float width) {
+  float d = abs(fract(x / period + 0.5) - 0.5) * period;
+  float fw = fwidth(x) * 0.75 + 1e-4;
+  float line = 1.0 - smoothstep(width - fw, width + fw, d);
+  return mix(line, width * 2.0 / period, smoothstep(0.3, 0.9, fw / period * 2.0));
+}
 // layer, colour multiplier, roughness multiplier, normal strength, ortho weight near / far
 void gClass(int c, float variant, out float layer, out vec3 tint, out float rmul, out float nstr, out vec2 ow) {
   layer = 0.0; tint = vec3(1.0); rmul = 1.0; nstr = 1.0; ow = vec2(0.0, 0.85);
@@ -95,6 +101,7 @@ void gClass(int c, float variant, out float layer, out vec3 tint, out float rmul
   else if (c == 26) { layer = 4.0; tint = vec3(1.0, 1.15, 0.9); ow = vec2(0.1, 0.8); } // pitch
   else if (c == 27) { layer = 6.0; tint = vec3(0.04); ow = vec2(0.0); }                 // dark
   else if (c == 28) { layer = 5.0; tint = vec3(0.55, 0.53, 0.52); ow = vec2(0.4, 1.0); }// ballast
+  else if (c == 29) { layer = 6.0; tint = vec3(1.0); ow = vec2(0.0); nstr = 0.3; }      // bridge concrete
 }
 bool gIsRoad(int c) { return c == 1 || c == 2 || c == 3 || c == 4 || c == 20; }
 bool gIsAsphalt(int c) { return c == 1 || c == 8 || c == 14 || c == 20 || c == 21; }
@@ -113,7 +120,7 @@ float gDist = length(vViewPosition);
   vec2 uv = vPat;
   // anti-tiling: macro noise (64 m) in world space
   vec4 mac = texture(gAlb, vec3(vGW.xz / gTile[7], 7.0));
-  if (cls == 23 || cls == 24 || cls == 27) mac = vec4(0.5, 0.5, 0.0, 0.5);
+  if (cls == 23 || cls == 24 || cls == 27 || cls == 29) mac = vec4(0.5, 0.5, 0.0, 0.5);
   vec4 a = gA(uv, layer);
   vec4 d = gD(uv, layer);
   vec3 alb = a.rgb * tint;
@@ -237,6 +244,13 @@ float gDist = length(vViewPosition);
     // quay / bridge walls: weathered limestone, darker towards the bottom (water stains)
     alb *= 0.75 + 0.35 * mac.r;
     alb *= mix(0.55, 1.0, smoothstep(-6.0, -2.5, vGW.y));
+  }
+  if (cls == 29) {
+    float joint = gLineGrid(uv.x, 4.0, 0.018);
+    float form = gLineGrid(uv.y, 1.5, 0.012);
+    alb *= 1.0 - 0.14 * joint - 0.04 * form;
+    rough = 0.82;
+    nrm *= 0.25;
   }
   if (cls == 7 || cls == 11 || cls == 13 || cls == 12) {
     // utility covers in pavements and squares

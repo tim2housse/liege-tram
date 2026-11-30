@@ -17,6 +17,8 @@ import type { TrackIndex } from '../life/trackIndex.ts';
 import type { RoadNetwork } from '../traffic/network.ts';
 import type { DirEdge, Node, PedZone } from '../traffic/types.ts';
 
+const WALK_TRACK_CLEARANCE = GAUGE_HALF_WIDTH + 0.95;
+
 export const EdgeKind = { Pavement: 0, Footway: 1, Crosswalk: 2, Plaza: 3, Link: 4 } as const;
 export type EdgeKind = (typeof EdgeKind)[keyof typeof EdgeKind];
 
@@ -504,7 +506,7 @@ export class WalkGraph {
 
   private trimFoulEnds(): void {
     const tracks = this.tracks;
-    const clear = GAUGE_HALF_WIDTH + 0.95;
+    const clear = WALK_TRACK_CLEARANCE;
     const pose = { x: 0, z: 0, tx: 0, tz: 0 };
     const removeFrom = (node: number, eid: number) => {
       const l = this.nodes[node].edges;
@@ -839,7 +841,7 @@ export class WalkGraph {
       this.nodeGrid.query(pl.cx, pl.cz, 60, (id) => {
         const nn = this.nodes[id];
         const d = hyp(nn.x - pl.cx, nn.z - pl.cz);
-        if (d >= bd) return;
+        if (nn.edges.length === 0 || d >= bd || tracks.distance(nn.x, nn.z, WALK_TRACK_CLEARANCE) < WALK_TRACK_CLEARANCE) return;
         let cross = false;
         tracks.crossings(pl.cx, pl.cz, nn.x, nn.z, () => {
           cross = true;

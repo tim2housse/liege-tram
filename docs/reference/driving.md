@@ -72,12 +72,16 @@ Counts: ≈ **80–90 gong strokes on one round trip**, ~ 20 % because people st
 6. Closing: warning tone, close command, check the **side camera/monitors** (Liège Urbos have no conventional mirrors visible [P]), doors-closed lamp green, gong, then traction. Never close on a person/pram; the door sensors reopen automatically on obstruction (anti-trap) [G].
 7. Accessibility: wheelchair and pram areas near doors; driver help may occasionally be needed; with a gap ≤ 3 cm no ramp is needed in principle [V DH 2019].
 
-## 8. Typical run from Général Leman to Place Saint-Lambert (what the driver does)
+## 8. Typical run from Standard to Place Saint-Lambert (what the driver does)
 
-The chainages below remain referenced to the Guillemins stop, as in the detailed segment reference. The playable route now begins about 710 m south at Général Leman.
+The chainages below remain referenced to the Guillemins stop, as in the detailed segment reference. Standard is about 3 694 m south of Guillemins; the route passes Place Ferrer, Petit Bourgogne, Val Benoît and Général Leman before reaching the station.
 
 | Chainage | Action |
 |---|---|
+| −3694 (Standard) | terminus with turn-back crossovers; stop, doors, layover, then depart under wire |
+| −2976 Place Ferrer | stop; match-day diversions may make it a temporary terminus |
+| −2467 Petit Bourgogne | stop; continue north toward Val Benoît |
+| −1373 Val Benoît | stop; wired approach to Général Leman |
 | −710 (Général Leman) | stop, doors, dwell ~ 40 s; depart on battery with pantograph down |
 | 0 (Guillemins) | stop, doors, dwell ~ 40 s; gong, continue on battery; 25–30 km/h on Rue Paradis |
 | 346 Petit Paradis | brake before ~ 394 curve; gong at stop |

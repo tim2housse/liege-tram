@@ -53,7 +53,9 @@ const factory: WorldPartFactory = async (build: WorldBuildContext): Promise<Worl
   const track = tracks.get('main-out') ?? [...tracks.values()][0];
 
   // ───── analysis
-  const preps = prepareAll({ buildings: world.buildings, roads: world.roads, areas: world.areas, ground, track, detailDist: DETAIL_DIST, superTiles: quest ? 2 : 4 });
+  const guilleminsS = world.stations.find((s) => s.id === 'gare-des-guillemins')?.platforms.find((p) => p.trackId === 'main-out')?.stopS;
+  if (guilleminsS === undefined) throw new Error('buildings: Gare des Guillemins is missing from world stations');
+  const preps = prepareAll({ buildings: world.buildings, roads: world.roads, areas: world.areas, ground, track, guilleminsS, detailDist: DETAIL_DIST, superTiles: quest ? 2 : 4 });
   const T1 = performance.now();
 
   // ───── shared resources

@@ -7,7 +7,7 @@
  * real vertical kerb faces, water bodies are holes with quay walls down to the water level. Everything farther is a
  * 20 m terrain mesh on the same lattice (orthophoto-coloured), then a horizon ring out to ~16 km. One shared
  * "uber" material (surfaceMaterial.ts) draws all ground surfaces: one draw call per 400 m detail chunk and per
- * 1.2 km far chunk, plus one for water and one for bridges/tunnels.
+ * 1.2 km far chunk, plus one for water and one for bridges, retaining walls and tunnels.
  */
 import {
   BufferAttribute, BufferGeometry, DataTexture, Group, Mesh, SRGBColorSpace, ShapeUtils, TextureLoader, Uint8BufferAttribute, Vector2, Vector3,
@@ -16,7 +16,8 @@ import {
 import type { Vec2 } from '../../../core/contracts.ts';
 import { DIM, LAYER, applyLayer, type WorldBuildContext, type WorldFrame, type WorldPart, type WorldPartFactory } from '../types.ts';
 import { GeoBuilder } from './builder.ts';
-import { buildBridgesAndTunnels, type WaterBody } from './bridges.ts';
+import { buildBridgesAndTunnels, buildRailwayCrossingBridge, type WaterBody } from './bridges.ts';
+import { buildTrackRetainingWalls, exposeRetainingWallGround } from './retainingWalls.ts';
 import {
   BLOCK, blockInLod, CHUNK, CLS, FACE_BYTES, FACE_KIND, FLAG, KERB, LODS, VERTEX_BYTES, XZ_SCALE, type GroundBakeMeta, type LodName,
 } from './format.ts';
@@ -82,7 +83,7 @@ const factory: WorldPartFactory = async (build: WorldBuildContext): Promise<Worl
 
   // ───── lattice
   const kinds = new Uint8Array(bin, meta.blocks.off, meta.blocks.cols * meta.blocks.rows);
-  const lat = new Lattice(ground, meta.blocks, kinds, LODS[lodName]);
+  const lat = new Lattice(exposeRetainingWallGround(ground), meta.blocks, kinds, LODS[lodName]);
   const shadows = ctx.quality.shadows;
 
   // ───── water bodies (levels: baked estimate, kept below every bank point)
@@ -473,7 +474,7 @@ const factory: WorldPartFactory = async (build: WorldBuildContext): Promise<Worl
   }
 
   // ───── bridges and tunnel portals
-  let bridgeStats = { bridges: 0, portals: 0 };
+  let bridgeStats = { bridges: 0, portals: 0, railwayBridge: 0, retainingWalls: 0 };
   {
     const b = new GeoBuilder();
     const tpts: number[] = [];
@@ -482,7 +483,14 @@ const factory: WorldPartFactory = async (build: WorldBuildContext): Promise<Worl
       for (let i = 0; i < tpts.length; i += 2) if ((tpts[i] - x) ** 2 + (tpts[i + 1] - z) ** 2 < 150 * 150) return true;
       return false;
     };
-    bridgeStats = buildBridgesAndTunnels(b, world.roads, ground, waterBodies, quest ? nearRoute : undefined);
+    const mainOut = build.tracks.get('main-out');
+    if (!mainOut) throw new Error('ground: main-out track is required to place the railway crossing bridge');
+    const railwayBridge = buildRailwayCrossingBridge(b, mainOut, ground, quest ? nearRoute : undefined);
+    bridgeStats = {
+      ...buildBridgesAndTunnels(b, world.roads, ground, waterBodies, quest ? nearRoute : undefined),
+      railwayBridge: railwayBridge ? 1 : 0,
+      retainingWalls: buildTrackRetainingWalls(b, build.tracks.values(), ground, quest ? nearRoute : undefined),
+    };
     if (b.idx.length) {
       const g = own(b.geometry());
       const mesh = new Mesh(g, deckMat);

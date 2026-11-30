@@ -4,8 +4,11 @@ import { loadSettings } from './settings.ts';
 describe('loadSettings', () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it('preserves the selected stop when migrating settings to the expanded route', () => {
-    const values = new Map([['liege-tram.settings.v1', JSON.stringify({ startStop: 2, mode: 'ride' })]]);
+  it.each([
+    ['liege-tram.settings.v1', 7],
+    ['liege-tram.settings.v2', 6],
+  ])('preserves the selected stop when migrating %s settings to the Standard route', (key, expectedStop) => {
+    const values = new Map([[key, JSON.stringify({ startStop: 2, mode: 'ride' })]]);
     const storage: Storage = {
       get length() {
         return values.size;
@@ -20,8 +23,8 @@ describe('loadSettings', () => {
 
     const settings = loadSettings();
 
-    expect(settings.startStop).toBe(3);
+    expect(settings.startStop).toBe(expectedStop);
     expect(settings.mode).toBe('ride');
-    expect(JSON.parse(values.get('liege-tram.settings.v2')!).startStop).toBe(3);
+    expect(JSON.parse(values.get('liege-tram.settings.v3')!).startStop).toBe(expectedStop);
   });
 });

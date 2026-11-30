@@ -175,7 +175,8 @@ export class Simulation {
     for (const t of world.tracks) tracks.set(t.id, createTrackPath(t));
     this.tracks = tracks;
     const stops = new Map<string, LineStop[]>();
-    for (const t of world.tracks) stops.set(t.id, collectStops(world.stations, t.id));
+    const minNoseS = Math.max(0, ...this.spec.bogieOffsets);
+    for (const t of world.tracks) stops.set(t.id, collectStops(world.stations, t.id, minNoseS));
     this.stops = stops;
     this.signals = new SignalSystem(world.crossings, tracks as ReadonlyMap<string, ITrackPath>, { seed: this.seed });
     for (const [id, list] of stops) this.signals.setStops(id, list.map((x) => x.s));

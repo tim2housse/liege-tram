@@ -24,6 +24,7 @@ import { createVehicleAtlas, DISPLAY_COUNT, PLATE_COUNT } from './atlas.ts';
 import { hash01 } from './geo.ts';
 import { buildPedGeometries, OPT } from './pedGeo.ts';
 import { createPedMaterials, cycleLength, GEST, MODE } from './pedMat.ts';
+import { RoadElevationSampler } from './roadElevation.ts';
 import { createBlobs, createPools } from './pools.ts';
 import { InstanceData } from './shaderUtil.ts';
 import { FIG_TEXELS, writeAccessory, writeFigurePose, type FigureIn } from './pose.ts';
@@ -194,6 +195,7 @@ const factory: WorldPartFactory = async (build: WorldBuildContext): Promise<Worl
   if (surfaceMap && typeof surfaceMap.offsetAt === 'function') surf.useSurfaceMap((x, z) => surfaceMap.offsetAt(x, z));
   else if (life) await surf.loadKerbs();
   const tSurf = performance.now();
+  const roadElevation = new RoadElevationSampler(world.roads, ground);
 
   // ── capacities
   const vCap = life ? life.vehicles.id.length : 0;
@@ -477,7 +479,8 @@ const factory: WorldPartFactory = async (build: WorldBuildContext): Promise<Worl
       const yaw = pk.yaw[i];
       const wb = wheelInfo(type).wb;
       const fxw = -Math.sin(yaw) * wb * 0.5, fzw = -Math.cos(yaw) * wb * 0.5;
-      const yf = ground.heightAt(x + fxw, z + fzw), yr = ground.heightAt(x - fxw, z - fzw);
+      const yf = roadElevation.heightAt(x + fxw, z + fzw, yaw, ground.heightAt(x + fxw, z + fzw));
+      const yr = roadElevation.heightAt(x - fxw, z - fzw, yaw, ground.heightAt(x - fxw, z - fzw));
       pose(M, x, (yf + yr) * 0.5, z, yaw, Math.atan2(yf - yr, Math.max(wb, 0.5)), 0);
       V.mesh.setMatrixAt(inst, M);
       blob(inst, M, pk.width[i] + 0.45, pk.length[i] + 0.6);
@@ -667,7 +670,7 @@ const factory: WorldPartFactory = async (build: WorldBuildContext): Promise<Worl
           const s = SLOTS - 1 - k;
           initVehicleSlot(s, 777000 + k, type === VT.bicycle ? VehicleKind.Bicycle : VehicleKind.Scooter, 12345 + k);
           vs.roll[s] = -(L.t * v) / wheelInfo(type).R;
-          pose(M, x, ground.heightAt(x, z), z, L.yaw, 0, 0);
+          pose(M, x, roadElevation.heightAt(x, z, L.yaw, ground.heightAt(x, z)), z, L.yaw, 0, 0);
           V.mesh.setMatrixAt(k, M);
           writeVehicleData(k, s, L.flags);
           show(V, k, type * VLODS);
@@ -681,7 +684,7 @@ const factory: WorldPartFactory = async (build: WorldBuildContext): Promise<Worl
         initVehicleSlot(sl, 556000 + k * 7, VehicleKind.Car, e.seed ?? 900 + k * 131);
         vs.type[sl] = t;
         if (e.empty) vs.occ[sl] = 4;
-        const y = ground.heightAt(e.x, e.z);
+        const y = roadElevation.heightAt(e.x, e.z, e.yaw, ground.heightAt(e.x, e.z));
         pose(M, e.x, y, e.z, e.yaw, 0, 0);
         V.mesh.setMatrixAt(k, M);
         writeVehicleData(k, sl, e.flags ?? L.flags);
@@ -825,7 +828,7 @@ const factory: WorldPartFactory = async (build: WorldBuildContext): Promise<Worl
         const sl = SLOTS - 1 - k;
         initVehicleSlot(sl, 777000 + k, type === VT.bicycle ? VehicleKind.Bicycle : VehicleKind.Scooter, 12345 + k);
         vs.roll[sl] = -(L.t * v) / wheelInfo(type).R;
-        pose(M, x, ground.heightAt(x, z), z, L.yaw, 0, 0);
+        pose(M, x, roadElevation.heightAt(x, z, L.yaw, ground.heightAt(x, z)), z, L.yaw, 0, 0);
         V.mesh.setMatrixAt(k, M);
         writeVehicleData(k, sl, L.flags);
         show(V, k, type * VLODS);
@@ -945,9 +948,14 @@ const factory: WorldPartFactory = async (build: WorldBuildContext): Promise<Worl
         }
         const half = two ? 0 : wi.wb * 0.5;
         let y: number, slope = 0;
-        if (two) y = ground.heightAt(cx, cz);
+        if (two) y = roadElevation.heightAt(cx, cz, yaw, ground.heightAt(cx, cz));
         else {
-          const yf = ground.heightAt(cx + fxs * half, cz + fzs * half), yb = ground.heightAt(cx - fxs * half, cz - fzs * half);
+          const yf = roadElevation.heightAt(
+            cx + fxs * half, cz + fzs * half, yaw, ground.heightAt(cx + fxs * half, cz + fzs * half),
+          );
+          const yb = roadElevation.heightAt(
+            cx - fxs * half, cz - fzs * half, yaw, ground.heightAt(cx - fxs * half, cz - fzs * half),
+          );
           y = (yf + yb) * 0.5;
           slope = Math.atan2(yf - yb, Math.max(0.5, wi.wb));
         }
@@ -967,7 +975,7 @@ const factory: WorldPartFactory = async (build: WorldBuildContext): Promise<Worl
           const ty = vs.trailer[s];
           const tfx = -Math.sin(ty), tfz = -Math.cos(ty);
           const tcx = hx - tfx * (ARTIC.rear / 2 + 0.35), tcz = hz - tfz * (ARTIC.rear / 2 + 0.35);
-          const yt = ground.heightAt(tcx, tcz);
+          const yt = roadElevation.heightAt(tcx, tcz, ty, ground.heightAt(tcx, tcz));
           pose(M, tcx, yt, tcz, ty, 0, 0);
           V.mesh.setMatrixAt(instT, M);
           glassAt(instT, VT.articR, lod, M);
