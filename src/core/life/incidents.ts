@@ -132,7 +132,7 @@ export class IncidentDirector {
     v.ignoreZone = zone;
     if (kind === Incident.BlockedCrossing) {
       v.incidentS = (zone.a + zone.b) / 2 + v.len / 2;
-      v.incidentHold = 30 + rng.range(0, 45);
+      v.incidentHold = 1.5 + rng.range(0, 2);
     } else {
       v.incidentS = zone.a + 1.1;
       v.incidentHold = 25 + rng.range(0, 35);

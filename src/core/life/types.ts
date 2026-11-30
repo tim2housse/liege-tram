@@ -44,7 +44,7 @@ export interface LifeOptions {
   vehicleDensity?: number;
   pedestrianDensity?: number;
   parkedDensity?: number;
-  /** Incidents per minute near the player (default 0.35; 0 disables). */
+  /** Incidents per minute near the player (default 0.1; 0 disables). */
   incidentRate?: number;
   /** Agent update rate, Hz (default 20). */
   tickHz?: number;

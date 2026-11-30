@@ -16,7 +16,7 @@ import {
 import type { Vec2 } from '../../../core/contracts.ts';
 import { DIM, LAYER, applyLayer, type WorldBuildContext, type WorldFrame, type WorldPart, type WorldPartFactory } from '../types.ts';
 import { GeoBuilder } from './builder.ts';
-import { buildBridgesAndTunnels, type WaterBody } from './bridges.ts';
+import { buildBridgesAndTunnels, buildRailwayCrossingBridge, type WaterBody } from './bridges.ts';
 import { buildTrackRetainingWalls, exposeRetainingWallGround } from './retainingWalls.ts';
 import {
   BLOCK, blockInLod, CHUNK, CLS, FACE_BYTES, FACE_KIND, FLAG, KERB, LODS, VERTEX_BYTES, XZ_SCALE, type GroundBakeMeta, type LodName,
@@ -474,7 +474,7 @@ const factory: WorldPartFactory = async (build: WorldBuildContext): Promise<Worl
   }
 
   // ───── bridges and tunnel portals
-  let bridgeStats = { bridges: 0, portals: 0, retainingWalls: 0 };
+  let bridgeStats = { bridges: 0, portals: 0, railwayBridge: 0, retainingWalls: 0 };
   {
     const b = new GeoBuilder();
     const tpts: number[] = [];
@@ -483,8 +483,12 @@ const factory: WorldPartFactory = async (build: WorldBuildContext): Promise<Worl
       for (let i = 0; i < tpts.length; i += 2) if ((tpts[i] - x) ** 2 + (tpts[i + 1] - z) ** 2 < 150 * 150) return true;
       return false;
     };
+    const mainOut = build.tracks.get('main-out');
+    if (!mainOut) throw new Error('ground: main-out track is required to place the railway crossing bridge');
+    const railwayBridge = buildRailwayCrossingBridge(b, mainOut, ground, quest ? nearRoute : undefined);
     bridgeStats = {
       ...buildBridgesAndTunnels(b, world.roads, ground, waterBodies, quest ? nearRoute : undefined),
+      railwayBridge: railwayBridge ? 1 : 0,
       retainingWalls: buildTrackRetainingWalls(b, build.tracks.values(), ground, quest ? nearRoute : undefined),
     };
     if (b.idx.length) {

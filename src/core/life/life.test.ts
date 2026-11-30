@@ -4,6 +4,7 @@ import type { EnvState } from '../contracts.ts';
 import type { WorldData } from '../../world/schema.ts';
 import { createStubEnv, Simulation, STEP } from '../sim/index.ts';
 import { obbGap } from './geom.ts';
+import { Light } from '../traffic/types.ts';
 import { makeLifeTestWorld } from './fixtures.ts';
 import { createCityLife, Incident, PedState, VehicleKind } from './index.ts';
 import type { CityLife } from './index.ts';
@@ -152,6 +153,33 @@ describe('road traffic', () => {
     const ok = life.debug.traffic.spawnOn(z.lane, VehicleKind.Car, (z.a + z.b) / 2 + 2, 0, false);
     expect(ok).toBe(false);
     expect(life.debug.traffic.active.length).toBe(before);
+  });
+
+  it('keeps incident vehicles out of occupied crossings and waits for enough clearance time', () => {
+    const { life } = setup({ pedDensity: 0, vehDensity: 0 });
+    const traffic = life.debug.traffic;
+    const zone = life.debug.net.zones.find((candidate) => candidate.lane.car)!;
+    const entry = zone.lane.entries.find((candidate) => candidate.tram === zone)!;
+    expect(entry).toBeDefined();
+    expect(traffic.spawnOn(zone.lane, VehicleKind.Car, zone.a - 20, 6.5, true)).toBe(true);
+    const car = traffic.active[traffic.active.length - 1];
+    car.incident = Incident.LateTurn;
+    car.ignoreZone = zone;
+    traffic.zoneState = (current) => {
+      current.occupied = true;
+      current.eta = 0;
+    };
+
+    expect(traffic['entryBlocked'](entry, car, zone.lane, 10, 0)).toBeGreaterThan(0);
+    expect(traffic['entryBlocked'](entry, car, zone.lane, -1, 0)).toBe(0);
+
+    car.incident = Incident.BlockedCrossing;
+    car.incidentHold = 2;
+    traffic.zoneState = (current) => {
+      current.occupied = false;
+      current.eta = 5;
+    };
+    expect(traffic['entryBlocked'](entry, car, zone.lane, 10, 0)).toBeGreaterThan(0);
   });
 
   it('wet roads: slower and longer gaps', () => {
@@ -399,15 +427,50 @@ describe('city-life details', () => {
 });
 
 describe('incidents', () => {
-  it('a car left on the tracks is reported as an obstacle and the autopilot stops short of it', () => {
+  it('the driver stops for a vehicle that remains on the tracks', () => {
     const { sim, life } = setup({ hour: 12, pedDensity: 0, vehDensity: 0.2, ai: false, station: 0 });
     run(sim, 2);
     expect(life.forceIncident(Incident.BlockedCrossing)).toBe(true);
+    const car = life.debug.traffic.active.find((vehicle) => vehicle.incident === Incident.BlockedCrossing);
+    if (car === undefined) throw new Error('Blocked-crossing incident vehicle was not staged');
+    car.s = car.incidentS;
+    car.v = 0;
+    car.incidentHold = 35;
     let sawObstacle = false;
     run(sim, 200, () => {
       if (sim.playerDriver.reason === 'obstacle') sawObstacle = true;
     });
     expect(sawObstacle).toBe(true);
+    expect(life.stats.interaction.collisions).toBe(0);
+  });
+
+  it('releases a staged blocked-crossing car and lets it clear the rails promptly', () => {
+    const { sim, life } = setup({ hour: 12, pedDensity: 0, vehDensity: 0, ai: false, station: 0 });
+    run(sim, 2);
+    expect(life.forceIncident(Incident.BlockedCrossing)).toBe(true);
+    const car = life.debug.traffic.active.find((vehicle) => vehicle.incident === Incident.BlockedCrossing);
+    if (car === undefined) throw new Error('Blocked-crossing incident vehicle was not staged');
+    const zone = car.incidentZone;
+    if (zone === null) throw new Error('Blocked-crossing incident has no tram zone');
+
+    let stoppedAt = Infinity;
+    let clearedAt = Infinity;
+    let holdUntil = Infinity;
+    run(sim, 20, () => {
+      if (stoppedAt === Infinity && car.hold > sim.time) {
+        stoppedAt = sim.time;
+        holdUntil = car.hold;
+      }
+      if (stoppedAt < Infinity && clearedAt === Infinity
+        && (!life.debug.traffic.active.includes(car) || car.lane !== zone.lane || car.s - car.len > zone.b)) {
+        clearedAt = sim.time;
+      }
+    });
+
+    expect(stoppedAt).toBeLessThan(Infinity);
+    expect(holdUntil - stoppedAt).toBeLessThanOrEqual(3.5);
+    expect(clearedAt - stoppedAt).toBeLessThan(8);
+    expect(car.incident).toBe(Incident.None);
     expect(life.stats.interaction.collisions).toBe(0);
   });
 });
@@ -434,6 +497,41 @@ describe.skipIf(!existsSync(REAL))('real world (Général Leman -> Saint-Lambert
     expect(life.vehicles.count).toBeGreaterThan(10);
     expect(life.pedestrians.count).toBeGreaterThan(20);
   }, 60_000);
+
+  it('gives the tram priority over a committed car at the Tilleuls crossing', () => {
+    const { life } = setup({ world, hour: 12, station: 1, ai: false, pedDensity: 0, vehDensity: 0 });
+    const zone = life.debug.net.zones.find((candidate) =>
+      candidate.lane.edge?.road.id === 'w369286374'
+      && candidate.tracks.some((track) => track.trackId === 'main-out' && Math.abs(track.s - 2674.72) < 20));
+    if (zone === undefined) throw new Error('Tilleuls tram crossing zone is missing');
+    const entry = zone.lane.entries.find((candidate) => candidate.tram === zone);
+    if (entry === undefined) throw new Error('Tilleuls tram crossing entry is missing');
+    const traffic = life.debug.traffic;
+    expect(traffic.spawnOn(zone.lane, VehicleKind.Car, zone.a - 10, 0, true)).toBe(true);
+    const car = traffic.active[traffic.active.length - 1];
+    car.v = 10;
+
+    traffic.zoneState = (current) => {
+      current.occupied = false;
+      current.eta = 4;
+      current.light = Light.Green;
+    };
+    expect(traffic['entryBlocked'](entry, car, zone.lane, 10, 0)).toBe(4);
+
+    traffic.zoneState = (current) => {
+      current.occupied = false;
+      current.eta = 4;
+      current.light = Light.Red;
+    };
+    expect(traffic['entryBlocked'](entry, car, zone.lane, 10, 0)).toBe(4);
+
+    traffic.zoneState = (current) => {
+      current.occupied = false;
+      current.eta = 20;
+      current.light = Light.Red;
+    };
+    expect(traffic['entryBlocked'](entry, car, zone.lane, 10, 0)).toBe(0);
+  });
 
 
   it('start-up populates around the player tram, wherever it starts (first and last stop, and after a restart)', () => {

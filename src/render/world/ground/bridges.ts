@@ -4,7 +4,7 @@
  * network take `ground.heightAt`; ends that only join other bridge ways are solved by length-weighted averaging along
  * the bridge chain (so multi-way bridges do not dip to the river in the middle).
  */
-import type { Vec2 } from '../../../core/contracts.ts';
+import type { ITrackPath, Vec2 } from '../../../core/contracts.ts';
 import type { GroundModel } from '../../../world/ground.ts';
 import type { RoadData } from '../../../world/schema.ts';
 import { DIM } from '../types.ts';
@@ -59,6 +59,84 @@ export function box(g: GeoBuilder, ax: number, az: number, bx: number, bz: numbe
     const bot = P.map((p, k) => g.v(p[0], yb[k], p[1], 0, -1, 0, along[k], k < 2 ? w : -w, cls));
     g.quad(bot[0], bot[1], bot[2], bot[3], 0, -1, 0);
   }
+}
+
+/** SNCB L37/L37A cross the lowered tram corridor just before Général Leman (OSM omits bridge tags here). */
+export function buildRailwayCrossingBridge(
+  g: GeoBuilder,
+  track: ITrackPath,
+  ground: GroundModel,
+  keep: (x: number, z: number) => boolean = () => true,
+): boolean {
+  const crossingS = 2838;
+  const halfLength = 34;
+  const halfWidth = 22;
+  const center = track.sample(crossingS).pos;
+  if (!keep(center[0], center[2])) return false;
+
+  const axisLength = Math.hypot(0.69, 0.72);
+  const tx = 0.69 / axisLength, tz = 0.72 / axisLength;
+  const nx = -tz, nz = tx;
+  const clearance = center[1] + DIM.wireHeight + WIRE_CLEARANCE;
+  const underside = Math.max(clearance, ground.terrainAt(center[0], center[2]) + 0.35);
+  const deckTop = underside + 1.25;
+  const ax = center[0] - tx * halfLength, az = center[2] - tz * halfLength;
+  const bx = center[0] + tx * halfLength, bz = center[2] + tz * halfLength;
+
+  box(g, ax, az, bx, bz, halfWidth, underside, deckTop, underside, deckTop, CLS.bridge, true);
+  for (const offset of [-14.25, -4.75, 4.75, 14.25]) {
+    const ox = nx * offset, oz = nz * offset;
+    box(g, ax + ox, az + oz, bx + ox, bz + oz, 2.1, deckTop, deckTop + 0.12, deckTop, deckTop + 0.12, CLS.ballast);
+    for (let s = -halfLength + 1; s < halfLength; s += 1.8) {
+      const x = center[0] + tx * s + ox, z = center[2] + tz * s + oz;
+      box(
+        g,
+        x - nx * 1.05, z - nz * 1.05,
+        x + nx * 1.05, z + nz * 1.05,
+        0.12, deckTop + 0.12, deckTop + 0.18, deckTop + 0.12, deckTop + 0.18,
+        CLS.bridge,
+      );
+    }
+    for (const rail of [-0.7175, 0.7175]) {
+      const rx = nx * (offset + rail), rz = nz * (offset + rail);
+      box(
+        g,
+        ax + rx, az + rz, bx + rx, bz + rz,
+        0.07, deckTop + 0.12, deckTop + 0.25, deckTop + 0.12, deckTop + 0.25,
+        CLS.asphalt,
+      );
+    }
+  }
+
+  for (const side of [-1, 1]) {
+    const edgeX = center[0] + nx * side * (halfWidth - 0.5);
+    const edgeZ = center[2] + nz * side * (halfWidth - 0.5);
+    box(
+      g,
+      edgeX - tx * halfLength, edgeZ - tz * halfLength,
+      edgeX + tx * halfLength, edgeZ + tz * halfLength,
+      0.25, deckTop + 0.06, deckTop + 1.05, deckTop + 0.06, deckTop + 1.05,
+      CLS.bridge,
+    );
+  }
+
+  for (const along of [-1, 1]) {
+    for (const across of [-1, 1]) {
+      const x = center[0] + tx * along * halfLength * 0.68 + nx * across * (halfWidth - 3.5);
+      const z = center[2] + tz * along * halfLength * 0.68 + nz * across * (halfWidth - 3.5);
+      if (ground.corridorDistance(x, z) < DIM.trackOwnHalfWidth + 2.5) continue;
+      const base = ground.heightAt(x, z);
+      if (base >= underside - 0.5) continue;
+      box(
+        g,
+        x - tx * 1.2, z - tz * 1.2,
+        x + tx * 1.2, z + tz * 1.2,
+        1.2, base, underside, base, underside,
+        CLS.bridge,
+      );
+    }
+  }
+  return true;
 }
 
 export function buildBridgesAndTunnels(g: GeoBuilder, roads: RoadData[], ground: GroundModel, water: WaterBody[], keep: (x: number, z: number) => boolean = () => true): { bridges: number; portals: number } {
