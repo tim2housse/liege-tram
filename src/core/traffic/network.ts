@@ -33,6 +33,7 @@ const DEFAULT_KMH: Record<string, number> = {
 };
 
 const ARTERIAL_NAME = /^(boulevard|avenue|quai|pont)\b/i;
+const PLACE_FERRER_TRACK_STUB = 'w8294232';
 
 /** Function of a road for traffic purposes. OSM tags undersell the city-centre boulevards (residential/tertiary, 1-3 lanes, 50 km/h). */
 export function classifyEdge(road: RoadData, rank: number, kmh: number, nLanes: number, isBike: boolean): number {
@@ -286,6 +287,11 @@ export class RoadNetwork {
         this.stats.onRails++;
         return;
       }
+    }
+    // This short spur on Rue de l'Île Coune ends on the rails and places queued cars in the tram's clearance.
+    if (road.id === PLACE_FERRER_TRACK_STUB && len <= 5) {
+      this.stats.onRails++;
+      return;
     }
     const isBike = road.kind === 'cycleway';
     const rank = RANK[road.kind] ?? 3;

@@ -487,6 +487,13 @@ describe.skipIf(!existsSync(REAL))('real world (Général Leman -> Saint-Lambert
     expect(life.stats.interaction.collisionsPed, life.debug.interaction.lastHit).toBe(0);
   }, 60_000);
 
+  it('lets the tram pass the track edge just after Place Ferrer without hitting a car', () => {
+    const { sim, life } = setup({ world, hour: 12, station: 1, ai: false, seed: 1, pedDensity: 0 });
+    run(sim, 120);
+    expect(sim.player.state.s).toBeGreaterThan(900);
+    expect(life.stats.interaction.collisionsCar).toBe(0);
+  }, 120_000);
+
   it('builds the lane graph and walk graph with the expected structure', () => {
     const { life } = setup({ world, hour: 12 });
     const n = life.debug.net.stats;
